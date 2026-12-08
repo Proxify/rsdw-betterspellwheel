@@ -1,18 +1,23 @@
-# Unreleased — Prayer (game build 27119874)
+# Unreleased — Prayer (game build 27123512)
 
-- New 13th wheel group: **Prayer**. It lists the game's prayers (prayer data
-  assets) and Retrieve Gravestone, with the native prayer icons, the prayer-point
-  cost, the locked state and the equipped/active prayer with its remaining time.
-- Choosing a prayer equips it and asks the game to activate it, through the
-  game's prayer component. The game keeps all checks (unlock, prayer points, god
-  alignment, cooldown between attempts); a refusal keeps the wheel open with a
-  message. The wheel never marks a prayer active on its own.
+- New 13th wheel group: **Prayer**. It lists the game's 11 prayers (from the
+  game's own prayer list) and the utility spells that moved to the Prayer skill
+  (Bark to Bones, Retrieve Gravestone). Each prayer shows its native icon, its
+  prayer-point cost (red when you have too few points), its unlock level or god
+  alignment, the locked state, and whether it is equipped or active.
+- Choosing a prayer sends the game's own prayer-menu request
+  (`PrayerUIAPI.TryActivatePrayer`). The game keeps all checks (unlock, prayer
+  points, god alignment, cooldown between attempts) and shows its own messages,
+  for example "Not enough prayer points". A prayer that is not unlocked is not
+  sent; the wheel stays open with a message. The wheel never marks a prayer
+  active on its own: the active mark comes from the game's prayer list.
+- Fix for the new game build: rune costs were empty in 0.4.9. They now read the
+  game's new `AbilityModule_CostItems` (the old `SpellModule_CostItems` is still
+  supported).
 - The skill ring has 13 equal sectors (artwork version 3, `Assets/v3`). Each
   spell fan shows up to 12 entries per page (was 6).
 - Quick pick: `[` chooses Prayer while the wheel is open (`P` stays the game's
   spell book key); spell numbers go up to `=` (12).
-- Rune costs read the game's new `AbilityModule_CostItems` (the old
-  `SpellModule_CostItems` is still supported).
 - Verification: see `docs/PRAYER-VALIDATION.md`.
 
 # Unreleased — Double-tap recast

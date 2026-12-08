@@ -267,4 +267,10 @@ end
 local qs=model.new(groups);qs.quickPick=true;qs.shortcutHint='Choose skill 1-0, - or ='
 quick.u.show();quick.u.draw(qs,.016,nil,now,quick.cool,nil)
 quick.u.hide();quick.u.show();quick.u.draw(qs,.016,nil,now,quick.cool,nil)
-print('PASS: quick-pick labels survive retired construction donors and reopen')
+-- With the quick-pick hint, the tooltip keeps the state prefix (here a locked
+-- spell's level; for prayers 'Active.'/'Equipped.') before the hint.
+qs.group=12;qs.zone='spell';qs.spell=3
+quick.u.draw(qs,.016,nil,now,quick.cool,qs.groups[12].spells[3])
+local tipShown=(quick.u.tipText.__state.SetText or ''):gsub('%s+',' ')
+assert(tipShown:find('Requires Agility level 57.',1,true) and tipShown:find('Choose skill',1,true),'hint tooltip keeps the prefix: '..tipShown)
+print('PASS: quick-pick labels survive retired construction donors and reopen; hint tooltip keeps the state prefix')
