@@ -1,4 +1,4 @@
-# Unreleased — Prayer (game build 27123512)
+# 0.5.0 — Prayer group and game update 27123512 (2026-12-08)
 
 - New 13th wheel group: **Prayer**. It holds the utility spells of the game's new
   Prayer skill (Bark to Bones and Retrieve Gravestone moved there). The prayers
@@ -12,9 +12,12 @@
   spell book key); spell numbers go up to `=` (12).
 - With quick pick on, the tooltip keeps its full text (for example "Requires
   Agility level 57.") before the key hint.
-- Verification: see `docs/PRAYER-VALIDATION.md`.
+- Verification: see `docs/PRAYER-VALIDATION.md`. Checked in the game on build
+  27123512 before the prayers were removed from the group (rune costs, Bark to
+  Bones, Windstep cast, 13 sectors, `[` key). A game check of the final group
+  (its 2 spells only) is still pending.
 
-# Unreleased — Double-tap recast
+Also in 0.5.0 (merged after 0.4.9):
 
 - Optional double-tap recast for controller and keyboard: tap the spell-wheel
   button (Y / Triangle or Q) twice to cast the last spell again without choosing

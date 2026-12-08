@@ -25,12 +25,12 @@ browse its spells, and cast without reaching for the mouse.
 
 ## Download and install
 
-**0.4.9 · Windows · Keyboard and mouse (controller: beta)**
+**0.5.0 · Windows · Keyboard and mouse (controller: beta)**
 
 | Download | Installation |
 | --- | --- |
-| [Easy installer (.exe)](https://www.rsence.com/downloads/betterspellwheel/0.4.9/BetterSpellWheel-0.4.9-setup.exe) | Close the game and run setup. It finds your Steam installation and installs UE4SS if needed. |
-| [Manual install (.zip)](https://www.rsence.com/downloads/betterspellwheel/0.4.9/BetterSpellWheel-0.4.9.zip) | Follow the included `INSTALL.txt`. Requires Dragonwilds-compatible UE4SS already installed. |
+| [Easy installer (.exe)](https://www.rsence.com/downloads/betterspellwheel/0.5.0/BetterSpellWheel-0.5.0-setup.exe) | Close the game and run setup. It finds your Steam installation and installs UE4SS if needed. |
+| [Manual install (.zip)](https://www.rsence.com/downloads/betterspellwheel/0.5.0/BetterSpellWheel-0.5.0.zip) | Follow the included `INSTALL.txt`. Requires Dragonwilds-compatible UE4SS already installed. |
 
 The EXE is a separate download. Setup preserves other mods and your existing
 settings on update; run it again to update or uninstall. The installer is unsigned.
