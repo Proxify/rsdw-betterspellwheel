@@ -8,8 +8,8 @@ M.geometry = { inner = 132, outer = 248, branchInner = 248,
     mouseSmoothing = 0, maxBranch = 12 }
 
 -- Stable positions: a level-up must never rearrange a player's muscle memory.
--- Prayer (game build 27119874, 2026-12-08) is added last, so the twelve
--- original skills keep their clockwise order.
+-- Prayer (game build 27123512, 2026-12-08: its utility spells, such as Bark to
+-- Bones) is added last, so the twelve original skills keep their clockwise order.
 M.skills = {
     { id = "Woodcutting", label = "Woodcutting", tint = {0.56, 0.77, 0.38} },
     { id = "Mining", label = "Mining", tint = {0.57, 0.73, 0.84} },
@@ -73,9 +73,6 @@ function M.catalogue(records)
         table.sort(group.spells, function(a, b)
             local al, bl = a.level or math.huge, b.level or math.huge
             if al ~= bl then return al < bl end
-            -- Prayers follow the game's prayer-book order at equal levels.
-            local ao, bo = a.order or math.huge, b.order or math.huge
-            if ao ~= bo then return ao < bo end
             -- IDs, not translated names or availability: ordering is stable.
             return a.id < b.id
         end)

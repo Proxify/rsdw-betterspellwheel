@@ -13,9 +13,12 @@ local records = {spell("second","Woodcutting",27,true),spell("first","Woodcuttin
     spell("internal","Unknown",1,true),spell("first","Woodcutting",11,true),
     {id="", name="", skill="Woodcutting"}}
 for i=1,14 do records[#records+1]=spell("rune"..i,"Runecrafting",i,true) end
+records[#records+1]=spell("USD_RetrieveGravestone","Prayer",50,false)
+records[#records+1]=spell("USD_Treequipment","Prayer",11,true)
 local groups=model.catalogue(records)
 eq(#groups,13,"stable skill positions")
 eq(groups[13].id,"Prayer","Prayer joins last; the original twelve keep their order")
+eq(#groups[13].spells,2,"the Prayer group holds the Prayer skill's utility spells");eq(groups[13].spells[1].id,"USD_Treequipment","level ordering in Prayer")
 eq(groups[1].id,"Woodcutting");eq(groups[12].id,"Agility")
 eq(#groups[1].spells,3,"duplicates and empty records excluded")
 eq(groups[1].spells[1].id,"first","level ordering")

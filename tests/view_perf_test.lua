@@ -254,7 +254,7 @@ print('PASS: asset brush retention, prewarming and cache reuse across reopen')
 -- Optional keyboard labels must exist before the construction-only font donors
 -- can be collected; drawing a wheel must never dereference those donors again.
 local quick=instance(root..'/Scripts/view.lua',true)
-assert(#quick.u.quickLabels==13,'all quick-pick labels built with the view (P: Prayer)')
+assert(#quick.u.quickLabels==13,'all quick-pick labels built with the view ([: Prayer)')
 for _,o in ipairs(quick.rec.objects) do
  if o.__kind:find('WBP_DomTextBlock',1,true) then
   local mt=getmetatable(o);local previous=mt.__index
@@ -268,7 +268,7 @@ local qs=model.new(groups);qs.quickPick=true;qs.shortcutHint='Choose skill 1-0, 
 quick.u.show();quick.u.draw(qs,.016,nil,now,quick.cool,nil)
 quick.u.hide();quick.u.show();quick.u.draw(qs,.016,nil,now,quick.cool,nil)
 -- With the quick-pick hint, the tooltip keeps the state prefix (here a locked
--- spell's level; for prayers 'Active.'/'Equipped.') before the hint.
+-- spell's level) before the hint.
 qs.group=12;qs.zone='spell';qs.spell=3
 quick.u.draw(qs,.016,nil,now,quick.cool,qs.groups[12].spells[3])
 local tipShown=(quick.u.tipText.__state.SetText or ''):gsub('%s+',' ')

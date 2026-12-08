@@ -23,7 +23,7 @@ s.reset({});s.quick(state,{quick12=true},1);assert(state.group==12)
 assert(not s.quick(state,{quick6=true},2),'out of range spell does nothing')
 s.quick(state,{quick1=true},6);assert(state.group==1 and s.stage=='spells','timeout selects a skill')
 s.quick(state,{quick12=true},6.1,true);assert(state.group==12,'mouse/controller resets stage')
-s.reset({});s.quick(state,{quick13=true},7);assert(state.group==13,'P picks Prayer')
+s.reset({});s.quick(state,{quick13=true},7);assert(state.group==13,'[ picks Prayer')
 local gi,si=s.find(groups,'USD_Test');assert(gi==1 and si==1,'stable identity, not display name')
 assert(not s.find(groups,'Translated name'))
 -- Exercise real file writes, duplicate-line removal, unrelated settings, reload,

@@ -41,19 +41,6 @@ local spells={
 ["USD_Vengeance"]="/Game/Art/UI/Skills/Icons/Unlock/Magic/T_Skill_Magic_Spell_Vengence.T_Skill_Magic_Spell_Vengence",
 ["USD_Windstep"]="/Game/Art/UI/Skills/Icons/Unlock/Runecrafting/T_Skill_Runecrafting_Spell_Windstep.T_Skill_Runecrafting_Spell_Windstep",
 ["USD_RetrieveGravestone"]="/Prayer/Art/UI/Icons/Icons/T_Skill_Prayer_RetrieveGravestone.T_Skill_Prayer_RetrieveGravestone",
--- Prayers (game build 27119874): keyed by their PrayerDataAsset name. The Prayer
--- game feature mounts at /Prayer/. Locked prayers are drawn dimmed, like spells.
-["PD_BurstOfPower"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_BurstOfPower.T_PrayerIcon_Normal_BurstOfPower",
-["PD_DivineRage"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_DivineRage.T_PrayerIcon_Normal_DivineRage",
-["PD_Endurance"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_PrayerOfEndurance.T_PrayerIcon_Normal_PrayerOfEndurance",
-["PD_NaturesRadiance"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_GuthixianGodPrayer.T_PrayerIcon_Normal_GuthixianGodPrayer",
-["PD_Opportunist"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_Opportunist.T_PrayerIcon_Normal_Opportunist",
-["PD_Pacifism"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_Pacifism.T_PrayerIcon_Normal_Pacifism",
-["PD_PiousResistance"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_PiousResistance.T_PrayerIcon_Normal_PiousResistance",
-["PD_ProtectFromHarm"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_ProtectFromHarm.T_PrayerIcon_Normal_ProtectFromHarm",
-["PD_SaradominPrayer"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_SaradoministGodPrayer.T_PrayerIcon_Normal_SaradoministGodPrayer",
-["PD_Vigor"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_Vigor.T_PrayerIcon_Normal_Vigor",
-["PD_ZamorakPrayer"]="/Prayer/Art/UI/Icons/Icons/T_PrayerIcon_Normal_ZamorakianGodPrayer.T_PrayerIcon_Normal_ZamorakianGodPrayer",
 }
 
 local skills = {}

@@ -1,16 +1,8 @@
 # Unreleased — Prayer (game build 27123512)
 
-- New 13th wheel group: **Prayer**. It lists the game's 11 prayers (from the
-  game's own prayer list) and the utility spells that moved to the Prayer skill
-  (Bark to Bones, Retrieve Gravestone). Each prayer shows its native icon, its
-  prayer-point cost (red when you have too few points), its unlock level or god
-  alignment, the locked state, and whether it is equipped or active.
-- Choosing a prayer sends the game's own prayer-menu request
-  (`PrayerUIAPI.TryActivatePrayer`). The game keeps all checks (unlock, prayer
-  points, god alignment, cooldown between attempts) and shows its own messages,
-  for example "Not enough prayer points". A prayer that is not unlocked is not
-  sent; the wheel stays open with a message. The wheel never marks a prayer
-  active on its own: the active mark comes from the game's prayer list.
+- New 13th wheel group: **Prayer**. It holds the utility spells of the game's new
+  Prayer skill (Bark to Bones and Retrieve Gravestone moved there). The prayers
+  themselves stay in the game's own prayer menu; the wheel does not show them.
 - Fix for the new game build: rune costs were empty in 0.4.9. They now read the
   game's new `AbilityModule_CostItems` (the old `SpellModule_CostItems` is still
   supported).
@@ -18,6 +10,8 @@
   spell fan shows up to 12 entries per page (was 6).
 - Quick pick: `[` chooses Prayer while the wheel is open (`P` stays the game's
   spell book key); spell numbers go up to `=` (12).
+- With quick pick on, the tooltip keeps its full text (for example "Requires
+  Agility level 57.") before the key hint.
 - Verification: see `docs/PRAYER-VALIDATION.md`.
 
 # Unreleased — Double-tap recast
