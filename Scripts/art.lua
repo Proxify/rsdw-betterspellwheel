@@ -1,6 +1,6 @@
 -- Procedural wheel artwork. The mod ships no image files (CurseForge allows
 -- only .lua/.txt/.dll/.pak/.utoc/.ucas in Dragonwilds UE4SS mods), so the six
--- textures are drawn here on first launch and cached as PNGs in Assets/v2/.
+-- textures are drawn here on first launch and cached as PNGs in Assets/v3/.
 -- Same geometry as the original tools/build_art.py: annular sectors sharing
 -- the model's radii, a centre disc and the tooltip bar. Anti-aliasing comes
 -- from analytic distances instead of supersampling.
@@ -14,7 +14,11 @@
 -- shows the same pixels in the same places with a fraction of the texture
 -- area. tests/run.py proves both against tests/reference/art-v1.lua.
 local A = {}
-A.VERSION = '2' -- bump when the drawing changes; cached files are redrawn
+A.VERSION = '3' -- bump when the drawing changes; cached files are redrawn
+-- Version 3 (0.5.0): 13 skill sectors (Prayer joined the wheel), so the skill
+-- sector textures are 360/13 degrees wide. The other four are unchanged from v2.
+A.SKILL_COUNT = 13
+A.SKILL_ANGLE = 360 / A.SKILL_COUNT
 -- Each version caches into its own folder, so switching sources (hot-reload A/B)
 -- never redraws or overwrites another version's files. Version 1 used Assets/.
 A.DIR = 'v' .. A.VERSION
@@ -114,12 +118,13 @@ end
 -- filtering) plus a fully transparent margin of 4 px, except where the version 1
 -- artwork itself touches the frame edge (spell_active row 0); that edge is kept
 -- and its opposite edge is transparent, so edge sampling matches too.
--- Measured version 1 non-zero bounds: skill 358,159 132x138; skill_active
--- 338,140 172x177; spell 357,15 134x132; spell_active 338,0 172x166; centre
--- 296,296 256x256; tooltip 245,6 1069x168.
+-- Measured version 1 non-zero bounds: spell 357,15 134x132; spell_active
+-- 338,0 172x166; centre 296,296 256x256; tooltip 245,6 1069x168. Version 3
+-- skill sectors (360/13 degrees): skill 363,159 122x138; skill_active 343,140
+-- 162x176 (the 0.4.5 30-degree crops were 354,155 140x146 and 334,136 180x185).
 A.crops = {
-    skill = {354, 155, 140, 146},
-    skill_active = {334, 136, 180, 185},
+    skill = {359, 155, 130, 146},
+    skill_active = {339, 136, 170, 184},
     spell = {353, 11, 142, 140},
     spell_active = {334, 0, 180, 170},
     center = {292, 292, 264, 264},
@@ -267,8 +272,8 @@ end
 
 local C = A.crops
 A.textures = {
-    skill = function() return A.sector(132, 264, 30, false, true, C.skill) end,
-    skill_active = function() return A.sector(132, 264, 30, true, true, C.skill_active) end,
+    skill = function() return A.sector(132, 264, A.SKILL_ANGLE, false, true, C.skill) end,
+    skill_active = function() return A.sector(132, 264, A.SKILL_ANGLE, true, true, C.skill_active) end,
     spell = function() return A.sector(282, 408, 20, false, false, C.spell) end,
     spell_active = function() return A.sector(282, 408, 20, true, false, C.spell_active) end,
     center = function() return A.center(C.center) end,

@@ -40,7 +40,7 @@ lua.execute((root / "tests/view_perf_test.lua").read_text())
 lua.globals().arg = lua.table_from([(root / "Scripts/model.lua").as_posix()])
 lua.execute((root / "tests/art_view_test.lua").read_text())
 
-# Wheel artwork: drawn by Scripts/art.lua into Assets/v2/, valid PNGs, cached.
+# Wheel artwork: drawn by Scripts/art.lua into Assets/v3/, valid PNGs, cached.
 # Each cropped texture must be byte-identical to its region of the image the
 # frozen 0.4.5 generator (tests/reference/art-v1.lua) draws now, with nothing
 # non-zero outside the crop and a transparent border (see A.crops).
@@ -77,12 +77,19 @@ with tempfile.TemporaryDirectory() as tmp:
     v1bytes = v2bytes = v1rgba = v2rgba = 0
     for n in names:
         x0, y0, cw, ch = crops[n]
-        data = (tmp / 'Assets/v2' / f'{n}.png').read_bytes()
+        data = (tmp / 'Assets/v3' / f'{n}.png').read_bytes()
         assert data == art2.textures[n.encode()](), n  # cache holds the drawing
         w, h, rows = png_info(data)
         assert (w, h) == (cw, ch), n
-        fw, fh, full = png_info(art1.textures[n.encode()]())
-        v1bytes += len(art1.textures[n.encode()]()); v2bytes += len(data)
+        # The skill sectors are 360/13 degrees since art version 3 (Prayer joined
+        # the wheel): their reference is the same generator's whole 848 px frame.
+        # The other four must still match the frozen 0.4.5 artwork exactly.
+        if n.startswith('skill'):
+            reference = art2.sector(132, 264, art2.SKILL_ANGLE, n == 'skill_active', True)
+        else:
+            reference = art1.textures[n.encode()]()
+        fw, fh, full = png_info(reference)
+        v1bytes += len(reference); v2bytes += len(data)
         v1rgba += fw * fh * 4; v2rgba += w * h * 4
         # Reassemble: crop pasted into a zero frame == the version 1 frame, byte for byte.
         blank = bytes(fw * 4)
@@ -91,7 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 row = blank[:x0 * 4] + rows[y - y0] + blank[(x0 + cw) * 4:]
             else:
                 row = blank
-            assert row == full[y], f'{n} row {y} differs from the 0.4.5 artwork'
+            assert row == full[y], f'{n} row {y} differs from the reference artwork'
         # Transparent border wherever the crop is inside the frame; where it meets
         # the frame edge (spell_active top row), the opposite edge is transparent.
         zero_col = lambda x: all(r[x * 4:x * 4 + 4] == b'\0\0\0\0' for r in rows)
@@ -102,18 +109,18 @@ with tempfile.TemporaryDirectory() as tmp:
                                            ('bottom', y0 + ch < fh, lambda: zero_row(h - 1), lambda: zero_row(0))):
             assert ok() if inside else opposite(), f'{n} {edge} edge'
     assert v2bytes < v1bytes / 8, (v1bytes, v2bytes)
-    print(f'PASS: 6 cropped textures byte-identical to the 0.4.5 artwork after reassembly; '
+    print(f'PASS: 6 cropped textures byte-identical after reassembly (4 to the 0.4.5 artwork, 2 thirteen-sector skill frames); '
           f'decoded RGBA {v1rgba} -> {v2rgba} bytes, PNG {v1bytes} -> {v2bytes} bytes')
-    v2 = tmp / 'Assets/v2'
+    v3 = tmp / 'Assets/v3'
     # Damaged or foreign cache files are redrawn; good ones are kept.
     good = files(tmp)
-    (v2 / 'spell.png').write_bytes((v2 / 'spell.png').read_bytes()[:5000])   # truncated
-    (v2 / 'skill.png').write_bytes((v2 / 'center.png').read_bytes())          # wrong size
-    (v2 / 'tooltip.png').unlink()                                             # missing
+    (v3 / 'spell.png').write_bytes((v3 / 'spell.png').read_bytes()[:5000])   # truncated
+    (v3 / 'skill.png').write_bytes((v3 / 'center.png').read_bytes())          # wrong size
+    (v3 / 'tooltip.png').unlink()                                             # missing
     assert ensure() == 3 and files(tmp) == good
-    (v2 / 'art-version.txt').write_text('1')
+    (v3 / 'art-version.txt').write_text('1')
     assert ensure() == 6 and files(tmp) == good  # stale stamp redraws everything
-    (v2 / 'art-version.txt').unlink()
+    (v3 / 'art-version.txt').unlink()
     assert ensure() == 6 and files(tmp) == good
     # Version 1 caches in Assets/ coexist untouched: switching sources back and
     # forth (hot-reload A/B) never redraws or rewrites either version.
@@ -123,6 +130,6 @@ with tempfile.TemporaryDirectory() as tmp:
     for _ in range(3):
         assert ensure() == 0 and ensure1(art1, str(tmp).encode()) == 0 and files(tmp) == both
     assert both['Assets/README.txt'] == hashlib.sha256(b'readme').hexdigest()
-    assert {k for k in both if not k.startswith('Assets/v2/')} == {f'Assets/{n}.png' for n in names} | {
+    assert {k for k in both if not k.startswith('Assets/v3/')} == {f'Assets/{n}.png' for n in names} | {
         'Assets/art-version.txt', 'Assets/README.txt'}
-print('PASS: artwork cache in Assets/v2 redraws damaged, missing and stale files only; 0.4.5 caches coexist unchanged across A/B switches')
+print('PASS: artwork cache in Assets/v3 redraws damaged, missing and stale files only; 0.4.5 caches coexist unchanged across A/B switches')

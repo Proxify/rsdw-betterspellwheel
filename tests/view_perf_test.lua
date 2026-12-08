@@ -162,8 +162,8 @@ local function compare(label)
    -- Rune count colours now update on the first hover (per-rune cache), so they may
    -- differ from the 0.4.2 reference; they are asserted separately below.
    if not (name=='tipText' and key=='SetVisibility') and not (key=='SetColorAndOpacity' and name:match('^costCounts')) then
-   -- Same ring texture, now a crop cached under Assets/v2 (placement: art_view_test).
-   local bv=b.__state[key] and b.__state[key]:gsub('/Assets/v2/','/Assets/')
+   -- Same ring texture, now a crop cached under Assets/v3 (placement: art_view_test).
+   local bv=b.__state[key] and b.__state[key]:gsub('/Assets/v3/','/Assets/')
    assert(a.__state[key]==bv,label..' '..name..' '..key..': '..tostring(a.__state[key])..' != '..tostring(bv))
    end
   end

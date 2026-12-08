@@ -54,7 +54,7 @@ end
 function E.create(pc,path) return E.lib:Create(pc,E.class(path),pc) end
 local layout=dofile(folder..'/Scripts/layout.lua')
 local inputAdapter=dofile(folder..'/Scripts/input.lua')(E)
--- The wheel artwork is drawn on first launch and cached in Assets/v2/ (no image
+-- The wheel artwork is drawn on first launch and cached in Assets/v3/ (no image
 -- files are shipped). If this fails the view can't load its textures and the
 -- mod falls back to the native wheel.
 local artOk,art=pcall(dofile,folder..'/Scripts/art.lua')
