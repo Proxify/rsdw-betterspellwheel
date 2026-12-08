@@ -36,6 +36,8 @@ lua.execute((root / "tests/recast_test.lua").read_text())
 lua.execute((root / "tests/input_test.lua").read_text())
 lua.execute((root / "tests/runtime_test.lua").read_text())
 lua.execute((root / "tests/view_perf_test.lua").read_text())
+lua.globals().arg = lua.table_from([(root / "Scripts/model.lua").as_posix()])
+lua.execute((root / "tests/prayer_test.lua").read_text())
 
 lua.globals().arg = lua.table_from([(root / "Scripts/model.lua").as_posix()])
 lua.execute((root / "tests/art_view_test.lua").read_text())
