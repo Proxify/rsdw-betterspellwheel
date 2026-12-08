@@ -1,3 +1,19 @@
+# Unreleased — Prayer (game build 27119874)
+
+- New 13th wheel group: **Prayer**. It lists the game's prayers (prayer data
+  assets) and Retrieve Gravestone, with the native prayer icons, the prayer-point
+  cost, the locked state and the equipped/active prayer with its remaining time.
+- Choosing a prayer equips it and asks the game to activate it, through the
+  game's prayer component. The game keeps all checks (unlock, prayer points, god
+  alignment, cooldown between attempts); a refusal keeps the wheel open with a
+  message. The wheel never marks a prayer active on its own.
+- The skill ring has 13 equal sectors (artwork version 3, `Assets/v3`). Each
+  spell fan shows up to 12 entries per page (was 6).
+- Quick pick: `P` chooses Prayer while the wheel is open; spell numbers go up to `=` (12).
+- Rune costs read the game's new `AbilityModule_CostItems` (the old
+  `SpellModule_CostItems` is still supported).
+- Verification: see `docs/PRAYER-VALIDATION.md`.
+
 # Unreleased — Double-tap recast
 
 - Optional double-tap recast for controller and keyboard: tap the spell-wheel
