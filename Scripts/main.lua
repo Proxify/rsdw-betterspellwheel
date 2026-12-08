@@ -12,7 +12,6 @@ local controller=dofile(folder..'/Scripts/controller.lua')(model)
 local catalogue=dofile(folder..'/Scripts/catalogue.lua')(model)
 local cooldowns=dofile(folder..'/Scripts/cooldowns.lua').new()
 local icons=dofile(folder..'/Scripts/icons.lua')
-local prayerModule=dofile(folder..'/Scripts/prayer.lua')
 local E={}
 function E.valid(x) return x~=nil and x:IsValid() end
 function E.asset(path)
@@ -55,13 +54,6 @@ end
 function E.create(pc,path) return E.lib:Create(pc,E.class(path),pc) end
 local layout=dofile(folder..'/Scripts/layout.lua')
 local inputAdapter=dofile(folder..'/Scripts/input.lua')(E)
--- Prayers (game build 27119874): read and activated only through the game's own
--- prayer component; see Scripts/prayer.lua.
-local prayers=prayerModule.new(E)
-M.prayers=prayers
--- The Prayer group of the current catalogue (nil until it is built) and the
--- last prayer sync time; both are dropped with the catalogue.
-local prayerGroup,prayerSyncAt
 -- The wheel artwork is drawn on first launch and cached in Assets/v3/ (no image
 -- files are shipped). If this fails the view can't load its textures and the
 -- mod falls back to the native wheel.
@@ -359,7 +351,7 @@ local function bindWorld()
   if M.open then M.close() end
   restore();if device then device.shutdown();device=nil end;pc=nil;radial=nil;M.radial=nil
   pcPath,pcAddr,pcAnchored,pawnAddrBound=nil,nil,false,nil
-  catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset(true)
+  catalogueGroups=nil;unlockRefreshAt={}
   pawnSeen,pawnSince=nil,nil
   return false
  end
@@ -369,7 +361,7 @@ local function bindWorld()
  -- A new pawn (respawn, travel) with the same controller skips the rebind below, so
  -- the per-world catalogue cache is dropped here too.
  if pawnSeen~=pawnAddr then
-  pawnSeen,pawnSince=pawnAddr,elapsed;catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset();if M.open then pcall(M.close) end
+  pawnSeen,pawnSince=pawnAddr,elapsed;catalogueGroups=nil;unlockRefreshAt={};if M.open then pcall(M.close) end
   if pc and pcAddr==found:GetAddress() then pawnAddrBound=pawnOnly end
   return false
  end
@@ -379,7 +371,7 @@ local function bindWorld()
  shortcuts.reset()
  rememberPc();pawnAddrBound=pawnOnly
  -- A previous world's catalogue must not be polled in the background.
- state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset(true)
+ state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={}
  radial=liveOf('WBP_SurvivalSorcery_RadialSelector_C',true)
  M.radial=radial
  if not E.alive(radial) or not E.alive(pc) then radial=nil;M.radial=nil;return false end
@@ -599,7 +591,6 @@ end
 -- Cooldown durations are not taken from it: liveCooldown re-reads each spell's
 -- data asset and perk on every open.
 local function spellUnlocked(spell)
- if spell.kind=='prayer' then return prayers.unlocked(pc,spell) end
  return pc:GetProgressComponent():IsSpellUnlocked(spell.data)
 end
 local function refreshGroupUnlocks(group)
@@ -607,14 +598,6 @@ local function refreshGroupUnlocks(group)
  if not pcAlive() then return end
  catalogue.refresh({group},spellUnlocked)
  unlockRefreshAt[group.id]=elapsed
-end
--- Prayer points and each prayer's equipped/active state, from the game, on open
--- and once a second while the wheel is open (never while it is closed).
-local function syncPrayers(force)
- if not prayerGroup or not (M.open or force) then return end
- if not force and elapsed-(prayerSyncAt or -1e9)<1 then return end
- prayerSyncAt=elapsed
- pcall(prayers.sync,pc,prayerGroup)
 end
 local function open(direct)
  unmuteSelectSound()
@@ -631,12 +614,9 @@ local function open(direct)
  durations=setmetatable({},{__mode='k'}) -- read each spell's cooldown afresh
  if not catalogueGroups then
   local errors
-  catalogueGroups,errors=catalogue.scan(function(_,data) return pc:GetProgressComponent():IsSpellUnlocked(data) end,pc:GetSkillPerkComponent(),prayers.records(pc))
+  catalogueGroups,errors=catalogue.scan(function(_,data) return pc:GetProgressComponent():IsSpellUnlocked(data) end,pc:GetSkillPerkComponent())
   for _,group in ipairs(catalogueGroups) do unlockRefreshAt[group.id]=elapsed end
  end
- prayerGroup=nil
- -- (An empty Prayer group, as on a build without prayers, is never synced.)
- for _,group in ipairs(catalogueGroups) do if group.id=='Prayer' and #group.spells>0 then prayerGroup=group end end
  if perf then mark('openCatalogue') end
  local groups=catalogueGroups
   -- Sync cooldowns from the game's own last-cast times as the wheel opens.
@@ -644,7 +624,6 @@ local function open(direct)
   pcall(M.syncNativeCooldowns,groups,openedAt)
   applyCooldownNotices(groups,openedAt)
   lastSync=elapsed;refusedId=nil
-  syncPrayers(true)
  if perf then mark('openCooldown') end
  state=model.new(groups);M.state=state
  state.quickPick=shortcutConfig.quick
@@ -657,7 +636,6 @@ local function open(direct)
  if perf then mark('openSetup') end
  -- Build the custom view after the native wheel has been suppressed.
  if not ui or not E.valid(ui.root) then ui=view.new(pc,folder,icons,shortcutConfig.quick) end
- ui.prayerPoints=prayers.points
  -- Native wheel suppression already happened at the very start of open().
  radial:StopRadialSelection()
  M.open=true;M.message=nil;M.hover=nil;M.back=false;M.queue={};M.since=elapsed
@@ -674,20 +652,6 @@ local function open(direct)
  if not direct then controls(true) end
  if perf then mark('openInput') end
 end
--- A prayer has no spell slot, targeting or rune cost: the game's prayer component
--- equips and activates it (prayers.activate). The game decides; a refusal it
--- reports keeps the wheel open with the reason, like a refused spell.
-local function selectPrayer(record)
- local ok,reason=prayers.activate(pc,record)
- syncPrayers(true)
- if not ok then
-  refusedId=record.id
-  M.message=reason or 'The game did not accept this prayer.'
-  return
- end
- recast.remember(record.id)
- M.close()
-end
 local function selectSpell()
  if not panelAlive() then M.close();return end
  local group=state and state.groups[state.group]
@@ -698,14 +662,13 @@ local function selectSpell()
  local spell,reason=model.selection(state)
  if not spell then
   if reason=='locked' then
-   M.message=selected and selected.kind=='prayer' and 'This prayer has not been unlocked yet.' or 'This spell has not been unlocked yet.'
+   M.message='This spell has not been unlocked yet.'
    radial:InvalidSelectAudioTrigger()
   end
   return
  end
  -- (model.selection returns the hovered spell checked above; anything else is checked here)
  if spell~=selected and not spellUnlocked(spell) then M.message='This spell has not been unlocked yet.';return end
- if spell.kind=='prayer' then return selectPrayer(spell) end
  -- The game is authoritative for cooldowns: never refuse a cast on the wheel's
  -- own estimate (other mods, e.g. UtilitySpellsNoCooldown, change the game's
  -- cast times). Always attempt it; the game refuses it if it must.
@@ -1101,7 +1064,6 @@ local function tick()
  if frame%12==0 or pc.bShowMouseCursor~=(state.input~='controller') then controls(true) end
  -- The game's open animation can reset the panel: re-hide it a few times a second.
  if frame%12==0 then hideNativeWheel() end
- syncPrayers(false)
  if perf then mark('input') end
  ui.draw(state,dt,M.message,now,cooldowns,spell)
  if perf then mark('draw') end

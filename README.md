@@ -9,9 +9,8 @@ browse its spells, and cast without reaching for the mouse.
 ## Your skills. Your magic.
 
 - **Utility spells across 12 skills, plus Prayer**, grouped using the game's actual progression data.
-- **Prayers (game build 27123512 and later)**: the Prayer group shows the game's prayers with their
-  own icons, prayer-point costs, locked state and the equipped and active prayer. Choosing one sends
-  the game's own prayer-menu request; the game still decides (points, god alignment, cooldown).
+- **Prayer spells (game build 27123512 and later)**: the Prayer group holds the Prayer skill's utility
+  spells, such as Bark to Bones and Retrieve Gravestone. The prayers stay in the game's own prayer menu.
 - **A clean, centred wheel:** the hovered spell's name, tool requirement and rune costs
   appear in the middle, with each rune count **green** when you carry enough and **red**
   when you don't. Its description sits in a tooltip bar under the wheel.

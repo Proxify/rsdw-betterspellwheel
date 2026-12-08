@@ -15,9 +15,7 @@ return function(model)
         end)
         return names
     end
-    -- extra: records built elsewhere (prayers, Scripts/prayer.lua), already
-    -- carrying their skill, kind and unlock state.
-    function M.scan(isUnlocked, component, extra)
+    function M.scan(isUnlocked, component)
         assert(component and component:IsValid(), "skill progression component is unavailable")
         local owners = {}
         local names = skillNames()
@@ -65,7 +63,6 @@ return function(model)
             else errors[#errors + 1] = tostring(record) end
         end
         assert(#records > 0, "no spells resolved from current progression")
-        for _, record in ipairs(extra or {}) do records[#records + 1] = record end
         return model.catalogue(records), errors
     end
     function M.refresh(groups, isUnlocked)
