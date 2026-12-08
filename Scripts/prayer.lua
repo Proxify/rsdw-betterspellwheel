@@ -13,7 +13,8 @@
 --   ProgressComponent:IsPrayerUnlocked(PrayerData) is the unlock authority
 --     (the same component that answers IsSpellUnlocked).
 --   PrayerComponent (on the player controller) holds the prayer points,
---     EquippedPrayer and HasActivePrayer().
+--     EquippedPrayer (the G-key slot) and HasActivePrayer(). The active
+--     prayer itself is the display entry with bIsActive (see A.sync).
 --   PrayerDataAsset: PrayerName, PrayerDescription, PrayerPointsCost,
 --     PrayerBookOrderNumber, AssociatedGod (god prayers), OwningPerk (the perk
 --     that unlocks it at a Prayer level). Icon/LockedIcon are soft references
@@ -126,8 +127,15 @@ function P.new(E)
         return unlockedData(pc, record.data)
     end
 
-    -- Points and the equipped/active prayer, from the game's prayer component:
-    -- a handful of calls, once a second while the wheel is open.
+    -- Points and the equipped/active prayer, from the game's prayer objects: a
+    -- handful of calls, once a second while the wheel is open.
+    -- Measured on 27123512: the menu's TryActivatePrayer activates the chosen
+    -- prayer without changing EquippedPrayer (the G-key slot). While it is
+    -- active, HasActivePrayer() is true and only that prayer's display entry
+    -- has bIsActive. So the active prayer is read from the display list, and
+    -- only while the component reports one. (Never read LoadedActivePrayer or
+    -- call the struct-returning Get*PrayerDisplayInfo getters: each crashed the
+    -- game on that build.)
     function A.sync(pc, group)
         local c = A.component(pc)
         if not c then points, maxPoints = nil, nil; return end
@@ -136,10 +144,22 @@ function P.new(E)
         local hasActive = call(c, 'HasActivePrayer') == true
         local equippedData = field(c, 'EquippedPrayer')
         local equipped = E.valid(equippedData) and id(equippedData) or nil
+        local active = {}
+        if hasActive and findApi() then
+            local list, count = entries()
+            for i = 1, count do
+                local entry = list[i]
+                if field(entry, 'bIsActive') == true then
+                    local data = field(entry, 'PrayerData')
+                    local key = E.valid(data) and id(data)
+                    if key then active[key] = true end
+                end
+            end
+        end
         for _, record in ipairs(group and group.spells or {}) do
             if record.kind == 'prayer' then
                 record.equipped = record.id == equipped
-                record.active = record.equipped and hasActive
+                record.active = active[record.id] == true
                 record.activeRemaining = nil
             end
         end
@@ -147,9 +167,10 @@ function P.new(E)
     function A.points() return points, maxPoints end
 
     -- The prayer menu's own request: TryActivatePrayer with the game's display
-    -- entry for this prayer. The game selects, equips and activates it, and
-    -- applies its own checks (points, god alignment, cooldown between attempts)
-    -- and notifications. Returns true once the game has the request.
+    -- entry for this prayer. The game activates it (and equips it only when no
+    -- prayer is equipped yet), and applies its own checks (points, god
+    -- alignment, cooldown between attempts) and notifications, for example
+    -- 'Not enough prayer points'. Returns true once the game has the request.
     function A.activate(pc, record)
         if not findApi() or not E.valid(record.data) then return false, 'Prayers are not available here.' end
         if not unlockedData(pc, record.data) then return false, 'This prayer has not been unlocked yet.' end
