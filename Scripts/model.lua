@@ -73,6 +73,9 @@ function M.catalogue(records)
         table.sort(group.spells, function(a, b)
             local al, bl = a.level or math.huge, b.level or math.huge
             if al ~= bl then return al < bl end
+            -- Prayers follow the game's prayer-book order at equal levels.
+            local ao, bo = a.order or math.huge, b.order or math.huge
+            if ao ~= bo then return ao < bo end
             -- IDs, not translated names or availability: ordering is stable.
             return a.id < b.id
         end)

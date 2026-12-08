@@ -268,6 +268,22 @@ return function(E, model, L, art)
    u.details={}
   end
 
+  -- The rune-cost module class: AbilityModule_CostItems since game build 27119874
+  -- (the spell modules became ability modules), SpellModule_CostItems before.
+  -- Resolved once per view; a missing class is not looked up again.
+  local costClassValue
+  function u.costClass()
+   if costClassValue==nil then
+    costClassValue=false
+    for _,path in ipairs({'/Script/Dominion.AbilityModule_CostItems','/Script/Dominion.SpellModule_CostItems'}) do
+     local ok,c=pcall(E.class,path)
+     if ok and c~=nil then costClassValue=c;break end -- (E.class asserts validity)
+    end
+   end
+   assert(costClassValue,'no rune cost module class')
+   return costClassValue
+  end
+
   local function readField(obj,key)
    local ok,value=pcall(function() return obj[key] end)
    return ok and value or nil
@@ -398,7 +414,11 @@ return function(E, model, L, art)
    for _,entry in ipairs(entries) do
     local key=entry.key
     local cached=key and u.runeCounts[key]
-    if key and (force or not cached or now-cached.at>=1.0) and not seen[key] then
+    if entry.prayer then
+     -- Current prayer points come from the game through main.lua (read at most
+     -- once a second while open), never counted from the inventory.
+     u.runeCounts[key]={count=u.prayerPoints and u.prayerPoints() or nil,at=now}
+    elseif key and (force or not cached or now-cached.at>=1.0) and not seen[key] then
      seen[key]=true;staleItems[#staleItems+1]=entry.item;staleKeys[#staleKeys+1]=key
     end
    end
@@ -424,7 +444,8 @@ return function(E, model, L, art)
    local level=tonumber(spell.level)
    if spell.unlocked~=true and level then
     d='Requires '..tostring(spell.skill or '')..' level '..level..'. '..d
-   end
+   elseif spell.kind=='prayer' and spell.active then d='Active. '..d
+   elseif spell.kind=='prayer' and spell.equipped then d='Equipped. '..d end
    return d
   end
 
@@ -520,10 +541,21 @@ return function(E, model, L, art)
     u.detailSkill:SetFont(font)
    end)
    local cached=u.details and u.details[spell]
+   if not cached and spell.kind=='prayer' then
+    -- A prayer costs prayer points, not runes: one entry with the Prayer skill
+    -- icon, coloured against the player's current points. The line above it
+    -- holds the duration or the game's own requirement (e.g. god alignment).
+    local entries={}
+    if tonumber(spell.cost) and spell.cost>0 then
+     entries[1]={prayer=true,key='prayer-points',count=spell.cost,name='Prayer',texture=u.texture(icons.skills.Prayer) or false}
+    end
+    cached={entries=entries,toolLabel=tostring(spell.requirement or '')}
+    if u.details then u.details[spell]=cached end
+   end
    if not cached then
    local entries={}
    local ok=pcall(function()
-    for _,moduleRef in ipairs(spell.data:GetModulesOfType(E.class('/Script/Dominion.SpellModule_CostItems'))) do
+    for _,moduleRef in ipairs(spell.data:GetModulesOfType(u.costClass())) do
      local module=moduleRef:get()
      if E.valid(module) then
       module.ItemsCostInfo:ForEach(function(_,entryRef)
@@ -633,7 +665,8 @@ return function(E, model, L, art)
    if branchFade>=.995 then branchFade=1 end
    u.branchFade=branchFade
 
-   local detailKey=selectedSpell and (tostring(selectedSpell.id)..':'..tostring(selectedSpell.name)..':'..tostring(selectedSpell.skill)) or 'none'
+   local detailKey=selectedSpell and (tostring(selectedSpell.id)..':'..tostring(selectedSpell.name)..':'..tostring(selectedSpell.skill)
+    ..(selectedSpell.kind=='prayer' and (':'..tostring(selectedSpell.active)..':'..tostring(selectedSpell.equipped)..':'..tostring(selectedSpell.unlocked)) or '')) or 'none'
    -- A refusal (on cooldown, missing runes or tool) replaces the description in
    -- the tooltip bar, in red, until the pointer moves to another target.
    local messageKey=detailKey..'|'..tostring(message)..'|'..tostring(state.shortcutNotice)..'|'..tostring(state.shortcutHint)
@@ -712,11 +745,18 @@ return function(E, model, L, art)
       if E.valid(t) and not rawequal(t,n.texture) then n.texture=t;n.icon:SetBrushFromTexture(t,false) end
       local remaining=cooldowns and cooldowns:remaining(d,now) or 0
       cooldown=remaining>0
+      local labelColor=RED
+      -- An active prayer shows its time left in green in the same place (the
+      -- game's own state, refreshed by main.lua; 'On' if it reports no time).
+      if d.kind=='prayer' and d.active then
+       cooldown=true;labelColor=ENOUGH
+       remaining=tonumber(d.activeRemaining) or 0
+      end
       local color=n.active and GOLD or MUTED
       if n.numberColor~=color then n.numberColor=color;set(n.number,tostring(i),color) end
       if cooldown then
-       local label=cooldowns:format(remaining)
-       if n.cooldownLabel~=label then n.cooldownLabel=label;set(n.cooldownText,label,RED) end
+       local label=(labelColor==ENOUGH and remaining<=0) and 'On' or cooldowns:format(remaining)
+       if n.cooldownLabel~=label or n.cooldownColor~=labelColor then n.cooldownLabel=label;n.cooldownColor=labelColor;set(n.cooldownText,label,labelColor) end
       end
      end
      n.cooldown=cooldown
