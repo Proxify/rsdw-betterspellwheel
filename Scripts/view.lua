@@ -209,7 +209,7 @@ return function(E, model, L, art)
   -- construction helpers, not engine-held objects safe to read after a GC.
   if quickPick then
    u.quickLabels={}
-   local labels={'1','2','3','4','5','6','7','8','9','0','-','='}
+   local labels={'1','2','3','4','5','6','7','8','9','0','-','=','P'}
    for i,label in ipairs(labels) do
     local x,y=model.point(model.skillAngle(i,#model.skills),155)
     u.quickLabels[i]=text(label,{x=L.cx+x-14,y=L.cy+y-14,w=28,h=28},14,'DescriptionTextStyle',GOLD,true,false)

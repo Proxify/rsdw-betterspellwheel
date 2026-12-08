@@ -5,9 +5,11 @@ local TAU = math.pi * 2
 M.geometry = { inner = 132, outer = 248, branchInner = 248,
     branchOuter = 432, skillRadius = 202, spellRadius = 344, dwell = 0,
     hysteresis = math.rad(5), spellHysteresis = math.rad(5),
-    mouseSmoothing = 0, maxBranch = 6 }
+    mouseSmoothing = 0, maxBranch = 12 }
 
 -- Stable positions: a level-up must never rearrange a player's muscle memory.
+-- Prayer (game build 27119874, 2026-12-08) is added last, so the twelve
+-- original skills keep their clockwise order.
 M.skills = {
     { id = "Woodcutting", label = "Woodcutting", tint = {0.56, 0.77, 0.38} },
     { id = "Mining", label = "Mining", tint = {0.57, 0.73, 0.84} },
@@ -21,6 +23,7 @@ M.skills = {
     { id = "Attack", label = "Attack", tint = {0.91, 0.43, 0.35} },
     { id = "Ranged", label = "Ranged", tint = {0.60, 0.78, 0.53} },
     { id = "Agility", label = "Agility", tint = {0.72, 0.80, 0.83} },
+    { id = "Prayer", label = "Prayer", tint = {0.93, 0.86, 0.60} },
 }
 function M.angle(x, y) return math.atan(x, -y) % TAU end
 function M.delta(a, b) return (a - b + math.pi) % TAU - math.pi end
@@ -29,10 +32,22 @@ function M.skillAngle(index, count) return (index - 1) * TAU / count end
 
 -- Reflected ESkill values in Dragonwilds 1.0. Perk asset names can be
 -- historical (Windstep still says Runecrafting); progression owns the mapping.
+-- The engine's own enum name (ESkill::Prayer) is preferred when it can be read,
+-- so a reordered enum in a later build can't move a skill's spells.
 local skillTypes = { [1]="Agility", [2]="Artisan", [3]="Attack", [4]="Construction",
     [5]="Cooking", [8]="Magic", [9]="Mining", [10]="Ranged", [11]="Runecrafting",
     [13]="Woodcutting", [14]="Farming", [16]="Fishing" }
-function M.skillFromType(value) return skillTypes[value] end
+local skillIds = {}
+for _, skill in ipairs(M.skills) do skillIds[skill.id] = true end
+function M.skillFromType(value, enumName)
+    if type(enumName) == "string" then
+        local short = enumName:match("::(%w+)$") or enumName
+        -- A name the enum knows is final: an unknown skill (Utility, Defence...) is
+        -- never resolved through the number table instead.
+        return skillIds[short] and short or nil
+    end
+    return skillTypes[value]
+end
 
 -- Records contain only plain Lua values, apart from an opaque engine data
 -- handle stored by the caller. Read unlock state afresh on each open.

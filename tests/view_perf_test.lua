@@ -254,7 +254,7 @@ print('PASS: asset brush retention, prewarming and cache reuse across reopen')
 -- Optional keyboard labels must exist before the construction-only font donors
 -- can be collected; drawing a wheel must never dereference those donors again.
 local quick=instance(root..'/Scripts/view.lua',true)
-assert(#quick.u.quickLabels==12,'all quick-pick labels built with the view')
+assert(#quick.u.quickLabels==13,'all quick-pick labels built with the view (P: Prayer)')
 for _,o in ipairs(quick.rec.objects) do
  if o.__kind:find('WBP_DomTextBlock',1,true) then
   local mt=getmetatable(o);local previous=mt.__index

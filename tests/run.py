@@ -15,7 +15,7 @@ lua.execute("""
 local model = dofile(arg[1])
 local records = dofile(snapshot_path)
 local groups = model.catalogue(records)
-assert(#records == 39 and #groups == 12)
+assert(#records == 39 and #groups == 13)
 local checked = 0
 for _,group in ipairs(groups) do
     for _,spell in ipairs(group.spells) do

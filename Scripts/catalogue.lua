@@ -3,12 +3,25 @@
 -- the full level range is read-only and does not unlock anything.
 return function(model)
     local M = {}
+    -- ESkill value -> enum name, read from the engine's own enum (once per scan).
+    -- Empty if the enum can't be read; the number table in model.lua is used then.
+    local function skillNames()
+        local names = {}
+        pcall(function()
+            local enum = StaticFindObject("/Script/Dominion.ESkill")
+            if enum and enum:IsValid() then
+                enum:ForEachName(function(name, value) names[value] = name:ToString() end)
+            end
+        end)
+        return names
+    end
     function M.scan(isUnlocked, component)
         assert(component and component:IsValid(), "skill progression component is unavailable")
         local owners = {}
+        local names = skillNames()
         for _, skill in ipairs(FindAllOf("SkillData") or {}) do
             if skill:IsValid() then
-                local id = model.skillFromType(skill.SkillType)
+                local id = model.skillFromType(skill.SkillType, names[skill.SkillType])
                 if id then
                     for _, value in ipairs(component:GetPerksUnlockedAtLevelForSkill(skill, skill.MaxLevel, 0)) do
                         local perk = value:get()

@@ -75,7 +75,7 @@ function S.new(cfg,model)
   if not cfg.quick then return end
   if yielded or now>s.untilTime then s.stage='skills' end
   state.quickStage=s.stage
-  for i=1,12 do
+  for i=1,13 do
    if edges['quick'..i] then
     if s.stage=='skills' then
      if model.setGroup(state,i) then

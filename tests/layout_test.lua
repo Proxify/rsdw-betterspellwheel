@@ -11,10 +11,12 @@ local function inside(box,angle,ri,ro,half)
   checks=checks+1
  end end
 end
-for i=1,12 do
- local a=model.skillAngle(i,12)
- inside(L.icon(model,a,model.geometry.skillRadius,64),a,132,264,math.rad(14.3))
- for count=1,6 do for j=1,count do
+local N=#model.skills
+assert(N==13,'Prayer is the 13th sector')
+for i=1,N do
+ local a=model.skillAngle(i,N)
+ inside(L.icon(model,a,model.geometry.skillRadius,64),a,132,264,math.rad(180/N-.4))
+ for count=1,model.geometry.maxBranch do for j=1,count do
   local b=a-math.rad(20)*count/2+math.rad(20)*(j-.5)
   inside(L.icon(model,b,model.geometry.spellRadius,64),b,282,408,math.rad(9.3))
   local x,y=model.point(b,385)
@@ -22,9 +24,9 @@ for i=1,12 do
  end end
 end
 -- Cooldown labels replace the slot number on the same outer-ring point.
-for i=1,12 do
- local a=model.skillAngle(i,12)
- for count=1,6 do for j=1,count do
+for i=1,N do
+ local a=model.skillAngle(i,N)
+ for count=1,model.geometry.maxBranch do for j=1,count do
   local b=a-math.rad(20)*count/2+math.rad(20)*(j-.5)
   local x,y=model.point(b,385)
   inside({x=L.cx+x-32,y=L.cy+y-13,w=64,h=26},b,282,432,math.rad(10))
