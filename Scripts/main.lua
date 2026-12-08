@@ -59,6 +59,9 @@ local inputAdapter=dofile(folder..'/Scripts/input.lua')(E)
 -- prayer component; see Scripts/prayer.lua.
 local prayers=prayerModule.new(E)
 M.prayers=prayers
+-- The Prayer group of the current catalogue (nil until it is built) and the
+-- last prayer sync time; both are dropped with the catalogue.
+local prayerGroup,prayerSyncAt
 -- The wheel artwork is drawn on first launch and cached in Assets/v3/ (no image
 -- files are shipped). If this fails the view can't load its textures and the
 -- mod falls back to the native wheel.
@@ -356,7 +359,7 @@ local function bindWorld()
   if M.open then M.close() end
   restore();if device then device.shutdown();device=nil end;pc=nil;radial=nil;M.radial=nil
   pcPath,pcAddr,pcAnchored,pawnAddrBound=nil,nil,false,nil
-  catalogueGroups=nil;unlockRefreshAt={}
+  catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset()
   pawnSeen,pawnSince=nil,nil
   return false
  end
@@ -366,7 +369,7 @@ local function bindWorld()
  -- A new pawn (respawn, travel) with the same controller skips the rebind below, so
  -- the per-world catalogue cache is dropped here too.
  if pawnSeen~=pawnAddr then
-  pawnSeen,pawnSince=pawnAddr,elapsed;catalogueGroups=nil;unlockRefreshAt={};if M.open then pcall(M.close) end
+  pawnSeen,pawnSince=pawnAddr,elapsed;catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset();if M.open then pcall(M.close) end
   if pc and pcAddr==found:GetAddress() then pawnAddrBound=pawnOnly end
   return false
  end
@@ -376,7 +379,7 @@ local function bindWorld()
  shortcuts.reset()
  rememberPc();pawnAddrBound=pawnOnly
  -- A previous world's catalogue must not be polled in the background.
- state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={}
+ state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset()
  radial=liveOf('WBP_SurvivalSorcery_RadialSelector_C',true)
  M.radial=radial
  if not E.alive(radial) or not E.alive(pc) then radial=nil;M.radial=nil;return false end
@@ -607,7 +610,6 @@ local function refreshGroupUnlocks(group)
 end
 -- Prayer points and each prayer's equipped/active state, from the game, on open
 -- and once a second while the wheel is open (never while it is closed).
-local prayerGroup,prayerSyncAt
 local function syncPrayers(force)
  if not prayerGroup or not (M.open or force) then return end
  if not force and elapsed-(prayerSyncAt or -1e9)<1 then return end

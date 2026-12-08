@@ -116,6 +116,11 @@ function P.new(E)
         if not comp or not E.valid(record.data) then return false, 'Prayers are not available here.' end
         if call(comp, 'IsPrayerEquipped', record.data) ~= true then
             call(comp, 'EquipPrayer', record.data)
+            -- The game decides the equip. If it refused (locked, other god),
+            -- activating now would start the previously equipped prayer.
+            if call(comp, 'IsPrayerEquipped', record.data) ~= true then
+                return false, 'The game did not equip this prayer.'
+            end
         end
         local ok = pcall(function() comp:TryActivatePrayer() end)
         if not ok then return false, 'The game did not accept this prayer.' end
