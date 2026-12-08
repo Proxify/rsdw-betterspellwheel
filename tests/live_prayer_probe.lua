@@ -80,11 +80,12 @@ if on('A') then for _, skill in ipairs(FindAllOf('SkillData') or {}) do
     end
 end end
 
--- 3. Native classes of the prayer system.
+-- 3. Native classes of the prayer system. Classes only: a ForEachFunction on a
+-- script struct (PrayerDisplayInfo) crashed the game on build 27123512.
 if on('B') then for _, path in ipairs({'/Script/Dominion.PrayerComponent', '/Script/Dominion.PrayerUIAPI', '/Script/Dominion.PrayerDataAsset',
     '/Script/Dominion.PrayerBlueprintLibrary', '/Script/Dominion.PrayerDataSubsystem', '/Script/Dominion.SkillPerkModule_Prayer',
     '/Script/Dominion.AbilityModule_ActivateEquippedPrayer', '/Script/Dominion.ActivateEquippedPrayerDataAsset',
-    '/Script/Dominion.PrayerDisplayInfo', '/Script/Dominion.EPrayerEquipResponse', '/Script/Dominion.AbilityModule_CostItems',
+    '/Script/Dominion.EPrayerEquipResponse', '/Script/Dominion.AbilityModule_CostItems',
     '/Script/Dominion.UtilitySpellData', '/Script/Dominion.PlayerUtilityMagicComponent', '/Script/Dominion.SpellcastingComponent'}) do
     w('-- class', path); dumpClass(path)
 end end
@@ -126,11 +127,15 @@ if on('D') then for _, pd in ipairs(FindAllOf('PrayerDataAsset') or {}) do
         end
     end
 end end
+-- The display list is read from the AllPrayerDisplayInfo property. Never call
+-- the struct-returning getters (GetActivePrayerDisplayInfo and the like) or
+-- read PrayerComponent.LoadedActivePrayer: each crashed the game on 27123512.
 if api and on('C') then
-    pcall(function()
-        local list = api:GetAllPrayerDisplayInfo()
-        w('AllPrayerDisplayInfo type', type(list))
-    end)
+    local list = api.AllPrayerDisplayInfo
+    for i = 1, #list do
+        local e = list[i]
+        w('  entry', i, name(e.PrayerData), 'state', pcall(function() return e.State.TagName:ToString() end))
+    end
 end
 
 -- 5. The spell catalogue as BetterSpellWheel resolves it (no player unlock queries).

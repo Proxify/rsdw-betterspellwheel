@@ -27,7 +27,11 @@ local equipped,active
 local list={{PrayerData=wrath},{PrayerData=vigor},{PrayerData=rage},{PrayerData=nameless}}
 local api=obj({GetFullName=function() return 'PrayerUIAPI /Game/Maps/World/L_World.L_World:HUDUISubsystem_1.PrayerUIAPI_1' end,
  AllPrayerDisplayInfo=list,
- TryActivatePrayer=function(_,entry) count('try');calls.entry=entry;if unlocked[entry.PrayerData] then equipped=entry.PrayerData;active=true end end})
+ -- As measured on 27123512: the menu request activates the prayer and sets
+ -- bIsActive on its entry; the equipped (G-key) prayer changes only when
+ -- nothing was equipped.
+ TryActivatePrayer=function(_,entry) count('try');calls.entry=entry;if unlocked[entry.PrayerData] then
+  equipped=equipped or entry.PrayerData;active=true;for _,e in ipairs(list) do e.bIsActive=(e==entry) end end end})
 local default=obj({GetFullName=function() return 'PrayerUIAPI /Script/Dominion.Default__PrayerUIAPI' end})
 local progress=obj({IsPrayerUnlocked=function(_,d) count('unlocked');return unlocked[d]==true end})
 local comp=obj({
@@ -68,7 +72,9 @@ A.sync(pc,group)
 local p,m=A.points();assert(p==1 and m==3)
 assert(v.active==false and v.equipped==false)
 assert(calls.points==1 and calls.max==1 and calls.hasActive==1 and calls.equippedRead==1 and calls.unlocked==nil,
- 'five component reads per sync, independent of the number of prayers')
+ 'four component reads per sync and no display-list walk while nothing is active')
+-- A stale bIsActive while the component reports no active prayer is ignored.
+list[3].bIsActive=true;A.sync(pc,group);assert(r.active==false);list[3].bIsActive=nil
 assert(classLookups==1)
 
 -- Activation: the menu's request with the game's own entry for that prayer.
@@ -76,12 +82,17 @@ calls={}
 local ok=A.activate(pc,v);assert(ok and calls.try==1 and calls.entry==list[2])
 A.sync(pc,group)
 assert(v.active and v.equipped and not r.active and not z.equipped)
+-- Another prayer activated while Vigor stays equipped (the native case): the
+-- active mark follows the game's display entry, not the equipped slot.
+unlocked[rage]=true;assert(A.activate(pc,r));A.sync(pc,group)
+assert(r.active and not r.equipped and v.equipped and not v.active,'active from the entry, equipped from the component')
+unlocked[rage]=nil;active=false;for _,e in ipairs(list) do e.bIsActive=nil end;equipped=vigor
 -- Locked: the game says so; the request is not sent.
 calls={};local okR,whyR=A.activate(pc,r)
 assert(okR==false and whyR=='This prayer has not been unlocked yet.' and calls.try==nil)
 -- The game's own checks (points, alignment, cooldown) stay with the game: a
 -- request it ignores is not marked active by the wheel.
-active=false;equipped=nil;unlocked[wrath]=true
+active=false;equipped=nil;unlocked[wrath]=true;for _,e in ipairs(list) do e.bIsActive=nil end
 local tryFn=api.TryActivatePrayer;api.TryActivatePrayer=function() count('try') end
 calls={};assert(A.activate(pc,z)==true and calls.try==1)
 A.sync(pc,group);assert(z.active==false and z.equipped==false,'the wheel shows what the game reports')
