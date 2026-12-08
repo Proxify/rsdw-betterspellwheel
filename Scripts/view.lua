@@ -195,7 +195,7 @@ return function(E, model, L, art)
   u.toolRequirement:SetVisibility(2)
 
   -- Tooltip bar under the wheel: spell description (what it does).
-  -- Tooltip bar artwork: Assets/v2/tooltip.png, a crop of the 1560x192 frame.
+  -- Tooltip bar artwork: Assets/v3/tooltip.png, a crop of the 1560x192 frame.
   -- The cropped texture keeps the full image's scale and offset within L.tooltip.
   local tc,ts=art.crops.tooltip,L.tooltip.w/1560
   u.tipParts={img(u.textures.tooltip,{x=L.tooltip.x+tc[1]*ts,y=L.tooltip.y+tc[2]*ts,w=tc[3]*ts,h=tc[4]*ts},5)}

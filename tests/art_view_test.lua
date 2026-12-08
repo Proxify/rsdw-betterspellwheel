@@ -81,7 +81,7 @@ local function run(mode)
  R.placement=mode
  local u=R.new(mock('pc'),'/mod',icons)
  -- Every texture comes from this version's cache folder.
- for _,n in ipairs(art.names) do assert(u.textures[n].path=='/mod/Assets/v2/'..n..'.png',n) end
+ for _,n in ipairs(art.names) do assert(u.textures[n].path=='/mod/Assets/v3/'..n..'.png',n) end
  -- Skill ring: 12 bases + 12 highlights at their fixed angles.
  for _,name in ipairs({'skill','skill_active'}) do
   local ws=byTexture(name);assert(#ws==#model.skills,name..' count')
