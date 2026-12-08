@@ -359,7 +359,7 @@ local function bindWorld()
   if M.open then M.close() end
   restore();if device then device.shutdown();device=nil end;pc=nil;radial=nil;M.radial=nil
   pcPath,pcAddr,pcAnchored,pawnAddrBound=nil,nil,false,nil
-  catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset()
+  catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset(true)
   pawnSeen,pawnSince=nil,nil
   return false
  end
@@ -379,7 +379,7 @@ local function bindWorld()
  shortcuts.reset()
  rememberPc();pawnAddrBound=pawnOnly
  -- A previous world's catalogue must not be polled in the background.
- state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset()
+ state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={};prayerGroup=nil;prayers.reset(true)
  radial=liveOf('WBP_SurvivalSorcery_RadialSelector_C',true)
  M.radial=radial
  if not E.alive(radial) or not E.alive(pc) then radial=nil;M.radial=nil;return false end
@@ -635,7 +635,8 @@ local function open(direct)
   for _,group in ipairs(catalogueGroups) do unlockRefreshAt[group.id]=elapsed end
  end
  prayerGroup=nil
- for _,group in ipairs(catalogueGroups) do if group.id=='Prayer' then prayerGroup=group end end
+ -- (An empty Prayer group, as on a build without prayers, is never synced.)
+ for _,group in ipairs(catalogueGroups) do if group.id=='Prayer' and #group.spells>0 then prayerGroup=group end end
  if perf then mark('openCatalogue') end
  local groups=catalogueGroups
   -- Sync cooldowns from the game's own last-cast times as the wheel opens.
@@ -1080,7 +1081,7 @@ local function tick()
  elseif hasSlotKeys and state.zone=='center' then
   state.shortcutHint='Hover a spell to assign  |  Press a slot key here to clear'
  elseif shortcutConfig.quick then
-  state.shortcutHint=state.quickStage=='spells' and 'Choose spell 1-6  |  F / G: page' or 'Choose skill 1-0, - or ='
+  state.shortcutHint=state.quickStage=='spells' and 'Choose spell 1-0, - or =  |  F / G: page' or 'Choose skill 1-0, -, = or ['
  end
  local queue=M.queue
  if queue[1]==nil then queue=NO_ACTIONS else M.queue={} end

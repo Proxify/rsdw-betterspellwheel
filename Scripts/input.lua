@@ -18,8 +18,9 @@ return function(E)
   local extra,slotKeys={},{}
   if shortcuts then
    if shortcuts.quick then
-    -- 13: P picks Prayer (the 13th skill); spell numbers stop at = (twelve).
-    local numbers={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero','Hyphen','Equals','P'}
+    -- 13: [ picks Prayer (the 13th skill; P opens the game's spell book);
+    -- spell numbers stop at = (twelve).
+    local numbers={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero','Hyphen','Equals','LeftBracket'}
     for n,name in ipairs(numbers) do extra['quick'..n]={KeyName=FName(name)} end
    end
    if shortcuts.slots then for n,name in pairs(shortcuts.keys) do
