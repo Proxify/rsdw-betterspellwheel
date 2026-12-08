@@ -86,7 +86,7 @@ Both features default to **off**, including when upgrading an older config.
 Edit `config.txt` with the game closed, then restart:
 
 - `QuickPick=true`: open the wheel normally, press the skill's label (`1`–`0`,
-  `-`, `=`, `P` for Prayer), release, then press its spell number (`1`–`0`, `-`, `=`). `F`/`G` change pages.
+  `-`, `=`, `[` for Prayer), release, then press its spell number (`1`–`0`, `-`, `=`). `F`/`G` change pages.
   Holding a key never selects twice. Mouse motion or controller navigation takes
   over immediately; after four seconds, the next number chooses a skill again.
 - `SlotHotkeys=true`: set `Slot1Key` through `Slot8Key` to unused keys (`F1`–`F8`,

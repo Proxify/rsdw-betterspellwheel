@@ -20,7 +20,7 @@ PerfLog=false
 
 # Optional keyboard shortcuts. Both remain OFF on existing/missing configs.
 # Restart the game after changing these settings (development reload is supported).
-# Open Q, then press a skill key (1-0, -, =) and a spell key (1-6).
+# Open Q, then press a skill key (1-0, -, =, [ for Prayer) and a spell key (1-0, -, =).
 # Release between presses. After four seconds the next key selects a skill again.
 QuickPick=false
 

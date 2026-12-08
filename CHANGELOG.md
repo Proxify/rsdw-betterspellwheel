@@ -9,7 +9,8 @@
   message. The wheel never marks a prayer active on its own.
 - The skill ring has 13 equal sectors (artwork version 3, `Assets/v3`). Each
   spell fan shows up to 12 entries per page (was 6).
-- Quick pick: `P` chooses Prayer while the wheel is open; spell numbers go up to `=` (12).
+- Quick pick: `[` chooses Prayer while the wheel is open (`P` stays the game's
+  spell book key); spell numbers go up to `=` (12).
 - Rune costs read the game's new `AbilityModule_CostItems` (the old
   `SpellModule_CostItems` is still supported).
 - Verification: see `docs/PRAYER-VALIDATION.md`.

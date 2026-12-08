@@ -2,8 +2,20 @@
 -- game build. Run through the BetterSpellWheel development console in a test
 -- world (test character only). It calls only getters and reflection walks; it
 -- never equips, selects or activates anything. Output: <mod>/prayer-probe.txt.
-local out = {}
-local function w(...) local t = {} for i = 1, select('#', ...) do t[#t + 1] = tostring((select(i, ...))) end out[#out + 1] = table.concat(t, ' ') end
+-- Stages (global PROBE_STAGES, e.g. 'ABCDE'; default all): A enum/skills/perks,
+-- B class reflection, C live component getters, D prayer data and per-prayer
+-- queries, E catalogue and utility spells. Each line is written and flushed at
+-- once, so after a crash the file shows the last step that ran.
+local stages = rawget(_G, 'PROBE_STAGES') or 'ABCDE'
+local function on(x) return stages:find(x, 1, true) ~= nil end
+local path = BetterSpellWheel.folder .. '/prayer-probe.txt'
+local file = assert(io.open(path, rawget(_G, 'PROBE_APPEND') and 'a' or 'w'))
+local lines = 0
+local function w(...)
+    local t = {} for i = 1, select('#', ...) do t[#t + 1] = tostring((select(i, ...))) end
+    file:write(table.concat(t, ' '), '\n'); file:flush(); lines = lines + 1
+end
+w('== stages', stages)
 local function valid(o) local ok, v = pcall(function() return o ~= nil and o:IsValid() end) return ok and v end
 local function name(o) local ok, n = pcall(function() return o:GetFName():ToString() end) return ok and n or '?' end
 local function full(o) local ok, n = pcall(function() return o:GetFullName() end) return ok and n or '?' end
@@ -41,22 +53,23 @@ local function dumpClass(path)
 end
 
 -- 1. The ESkill enum, by name and value.
-pcall(function()
+if on('A') then pcall(function()
     local e = StaticFindObject('/Script/Dominion.ESkill')
     w('ENUM ESkill valid', valid(e))
     e:ForEachName(function(n, v) w('  ESkill', n:ToString(), v) end)
-end)
+end) end
 
 -- 2. Skills and the Prayer skill's perks.
 local pc = FindFirstOf('BP_PlayerController_C')
 w('PC', full(pc), 'player', pcall(function() return pc.PlayerState:GetPlayerName():ToString() end))
 local perks = pc:GetSkillPerkComponent()
-for _, skill in ipairs(FindAllOf('SkillData') or {}) do
+if on('A') then for _, skill in ipairs(FindAllOf('SkillData') or {}) do
     if valid(skill) then
         local okT, t = pcall(function() return skill.SkillType end)
         local okN, n = pcall(function() return skill.Name:ToString() end)
         w('SKILL', name(skill), 'type', t, 'name', n, 'max', pcall(function() return skill.MaxLevel end))
         if okN and n == 'Prayer' then
+            w('  -- perks for', name(skill))
             local ok, list = pcall(function() return perks:GetPerksUnlockedAtLevelForSkill(skill, skill.MaxLevel, 0) end)
             for _, v in ipairs(ok and list or {}) do
                 local perk = v:get()
@@ -65,26 +78,27 @@ for _, skill in ipairs(FindAllOf('SkillData') or {}) do
             end
         end
     end
-end
+end end
 
 -- 3. Native classes of the prayer system.
-for _, path in ipairs({'/Script/Dominion.PrayerComponent', '/Script/Dominion.PrayerUIAPI', '/Script/Dominion.PrayerDataAsset',
+if on('B') then for _, path in ipairs({'/Script/Dominion.PrayerComponent', '/Script/Dominion.PrayerUIAPI', '/Script/Dominion.PrayerDataAsset',
     '/Script/Dominion.PrayerBlueprintLibrary', '/Script/Dominion.PrayerDataSubsystem', '/Script/Dominion.SkillPerkModule_Prayer',
     '/Script/Dominion.AbilityModule_ActivateEquippedPrayer', '/Script/Dominion.ActivateEquippedPrayerDataAsset',
     '/Script/Dominion.PrayerDisplayInfo', '/Script/Dominion.EPrayerEquipResponse', '/Script/Dominion.AbilityModule_CostItems',
     '/Script/Dominion.UtilitySpellData', '/Script/Dominion.PlayerUtilityMagicComponent', '/Script/Dominion.SpellcastingComponent'}) do
-    dumpClass(path)
-end
+    w('-- class', path); dumpClass(path)
+end end
 
 -- 4. Live instances and getter results.
 local comp = live(FindAllOf('PrayerComponent'))
 w('PrayerComponent instance', full(comp))
 local api = live(FindAllOf('PrayerUIAPI'))
 w('PrayerUIAPI instance', full(api))
-for _, f in ipairs({'GetCurrentPrayerPoints', 'GetMaxPrayerPoints', 'HasActivePrayer', 'HasUnlockedAnyPrayers', 'GetUnlockedPrayers'}) do
+if on('C') then for _, f in ipairs({'GetCurrentPrayerPoints', 'GetMaxPrayerPoints', 'HasActivePrayer'}) do
+    w('-- call', f)
     if comp then w('  comp.' .. f, pcall(function() return comp[f](comp) end)) end
-end
-for _, pd in ipairs(FindAllOf('PrayerDataAsset') or {}) do
+end end
+if on('D') then for _, pd in ipairs(FindAllOf('PrayerDataAsset') or {}) do
     if valid(pd) and not full(pd):find('Default__', 1, true) then
         w('PRAYER', full(pd))
         -- Soft references are never converted (a soft-reference Get() crashed this
@@ -103,15 +117,16 @@ for _, pd in ipairs(FindAllOf('PrayerDataAsset') or {}) do
             end) end)
         end
         local cls = pd:GetClass()
-        while valid(cls) and name(cls) ~= 'Object' do props(cls); local ok, s = pcall(function() return cls:GetSuperStruct() end); cls = ok and s or nil end
-        if comp then
+        while not rawget(_G, 'PROBE_NO_PROPS') and valid(cls) and name(cls) ~= 'Object' do props(cls); local ok, s = pcall(function() return cls:GetSuperStruct() end); cls = ok and s or nil end
+        if comp and rawget(_G, 'PROBE_CALLS') then
             for _, f in ipairs({'IsPrayerUnlocked', 'IsPrayerEquipped', 'IsPrayerActive', 'IsPrayerSelected', 'IsPrayerAvailable'}) do
+                w('    -- call', f)
                 w('    comp.' .. f, pcall(function() return comp[f](comp, pd) end))
             end
         end
     end
-end
-if api then
+end end
+if api and on('C') then
     pcall(function()
         local list = api:GetAllPrayerDisplayInfo()
         w('AllPrayerDisplayInfo type', type(list))
@@ -119,7 +134,7 @@ if api then
 end
 
 -- 5. The spell catalogue as BetterSpellWheel resolves it (no player unlock queries).
-pcall(function()
+if on('E') then pcall(function()
     local root = BetterSpellWheel.folder
     local model = dofile(root .. '/Scripts/model.lua')
     local catalogue = dofile(root .. '/Scripts/catalogue.lua')(model)
@@ -130,15 +145,14 @@ pcall(function()
         w('GROUP', g.id, #g.spells, table.concat(ids, ' '))
     end
     w('catalogue errors', #errors, table.concat(errors, ' | '))
-end)
-for _, data in ipairs(FindAllOf('UtilitySpellData') or {}) do
+end) end
+if on('E') then for _, data in ipairs(FindAllOf('UtilitySpellData') or {}) do
     if valid(data) and not full(data):find('Default__', 1, true) then
         w('USD', name(data), 'name', pcall(function() return data.SpellDisplayName:ToString() end),
             'perk', pcall(function() return full(data.OwningPerk) end), 'cast', pcall(function() return data.CastType end),
             'cd', pcall(function() return data.CooldownDuration end))
     end
-end
-
-local path = BetterSpellWheel.folder .. '/prayer-probe.txt'
-local f = assert(io.open(path, 'w')); f:write(table.concat(out, '\n'), '\n'); f:close()
-return 'wrote ' .. #out .. ' lines to ' .. path
+end end
+w('== done')
+file:close()
+return 'wrote ' .. lines .. ' lines to ' .. path
