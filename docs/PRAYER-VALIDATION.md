@@ -53,6 +53,9 @@ Icon and LockedIcon are soft references and are not read.
 - Activation through the wheel: Burst of Power activates (character animation and halo, buff icon at the health
   bar, 1 → 0 points, about 19 seconds). The probe during the buff read `HasActivePrayer() = true` and
   `bIsActive = true` on the Burst of Power entry only.
+- Active mark: with the fix in this branch, the wheel opened again during the buff shows a green "On" on Burst of
+  Power, and no mark after the buff ends. With the quick-pick hint on, the tooltip keeps its prefix ("Equipped."
+  on Vigor, seen natively; "Active." uses the same text path and is covered offline).
 - Refusal: with 0 points the game shows "Not enough prayer points"; the wheel does not mark anything active.
 - Spells: Windstep cast through the wheel (twice), Bark to Bones shows its rune costs (cost fix).
 - Performance (game thread, PerfLog): wheel closed 1–7 ms/s with no object searches; wheel open 30–50 ms/s,
@@ -68,5 +71,10 @@ Icon and LockedIcon are soft references and are not read.
 ## Open
 
 - Mouse click on a prayer (mouse buttons do not reach the game in the VM; the click calls the same function).
-- Prayer time remaining: the game gives no readable time, so an active prayer shows "On".
+- Prayer time remaining: no safe readable time was found (the struct getters crash), so an active prayer shows "On".
 - Dedicated server (joined client) latency of the active mark.
+
+## Media
+
+`docs/review-media/20261208/`: `bsw-prayer.mp4` (48 s: Prayer group, Burst of Power activated through the wheel,
+the active mark, Windstep cast; HP 100 in all frames) and stills 01–09. The video was encoded on nJoyDesk.
