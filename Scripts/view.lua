@@ -676,7 +676,8 @@ return function(E, model, L, art)
     if message and message~='' then layoutTip(message,RED);u.tipHas=true end
     if not message and state.shortcutNotice then layoutTip(state.shortcutNotice,GOLD);u.tipHas=true end
     if not message and not state.shortcutNotice and state.shortcutHint then
-     local description=selectedSpell and selectedSpell.description or ''
+     -- Same text as without the hint (locked level, prayer Active./Equipped.).
+     local description=selectedSpell and tooltipFor(selectedSpell) or ''
      layoutTip((description~='' and description..'  |  ' or '')..state.shortcutHint,WHITE);u.tipHas=true
     end
    end
