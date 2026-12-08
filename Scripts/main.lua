@@ -12,6 +12,7 @@ local controller=dofile(folder..'/Scripts/controller.lua')(model)
 local catalogue=dofile(folder..'/Scripts/catalogue.lua')(model)
 local cooldowns=dofile(folder..'/Scripts/cooldowns.lua').new()
 local icons=dofile(folder..'/Scripts/icons.lua')
+local prayerModule=dofile(folder..'/Scripts/prayer.lua')
 local E={}
 function E.valid(x) return x~=nil and x:IsValid() end
 function E.asset(path)
@@ -54,6 +55,10 @@ end
 function E.create(pc,path) return E.lib:Create(pc,E.class(path),pc) end
 local layout=dofile(folder..'/Scripts/layout.lua')
 local inputAdapter=dofile(folder..'/Scripts/input.lua')(E)
+-- Prayers (game build 27119874): read and activated only through the game's own
+-- prayer component; see Scripts/prayer.lua.
+local prayers=prayerModule.new(E)
+M.prayers=prayers
 -- The wheel artwork is drawn on first launch and cached in Assets/v3/ (no image
 -- files are shipped). If this fails the view can't load its textures and the
 -- mod falls back to the native wheel.
@@ -590,12 +595,24 @@ end
 -- since are picked up per hovered skill at most every 10 s, and at selection.
 -- Cooldown durations are not taken from it: liveCooldown re-reads each spell's
 -- data asset and perk on every open.
+local function spellUnlocked(spell)
+ if spell.kind=='prayer' then return prayers.unlocked(pc,spell) end
+ return pc:GetProgressComponent():IsSpellUnlocked(spell.data)
+end
 local function refreshGroupUnlocks(group)
  if not group or elapsed-(unlockRefreshAt[group.id] or -1e9)<10 then return end
  if not pcAlive() then return end
- local progress=pc:GetProgressComponent()
- catalogue.refresh({group},function(spell) return progress:IsSpellUnlocked(spell.data) end)
+ catalogue.refresh({group},spellUnlocked)
  unlockRefreshAt[group.id]=elapsed
+end
+-- Prayer points and each prayer's equipped/active state, from the game, on open
+-- and once a second while the wheel is open (never while it is closed).
+local prayerGroup,prayerSyncAt
+local function syncPrayers(force)
+ if not prayerGroup or not (M.open or force) then return end
+ if not force and elapsed-(prayerSyncAt or -1e9)<1 then return end
+ prayerSyncAt=elapsed
+ pcall(prayers.sync,pc,prayerGroup)
 end
 local function open(direct)
  unmuteSelectSound()
@@ -612,9 +629,11 @@ local function open(direct)
  durations=setmetatable({},{__mode='k'}) -- read each spell's cooldown afresh
  if not catalogueGroups then
   local errors
-  catalogueGroups,errors=catalogue.scan(function(_,data) return pc:GetProgressComponent():IsSpellUnlocked(data) end,pc:GetSkillPerkComponent())
+  catalogueGroups,errors=catalogue.scan(function(_,data) return pc:GetProgressComponent():IsSpellUnlocked(data) end,pc:GetSkillPerkComponent(),prayers.records(pc))
   for _,group in ipairs(catalogueGroups) do unlockRefreshAt[group.id]=elapsed end
  end
+ prayerGroup=nil
+ for _,group in ipairs(catalogueGroups) do if group.id=='Prayer' then prayerGroup=group end end
  if perf then mark('openCatalogue') end
  local groups=catalogueGroups
   -- Sync cooldowns from the game's own last-cast times as the wheel opens.
@@ -622,6 +641,7 @@ local function open(direct)
   pcall(M.syncNativeCooldowns,groups,openedAt)
   applyCooldownNotices(groups,openedAt)
   lastSync=elapsed;refusedId=nil
+  syncPrayers(true)
  if perf then mark('openCooldown') end
  state=model.new(groups);M.state=state
  state.quickPick=shortcutConfig.quick
@@ -634,6 +654,7 @@ local function open(direct)
  if perf then mark('openSetup') end
  -- Build the custom view after the native wheel has been suppressed.
  if not ui or not E.valid(ui.root) then ui=view.new(pc,folder,icons,shortcutConfig.quick) end
+ ui.prayerPoints=prayers.points
  -- Native wheel suppression already happened at the very start of open().
  radial:StopRadialSelection()
  M.open=true;M.message=nil;M.hover=nil;M.back=false;M.queue={};M.since=elapsed
@@ -650,21 +671,38 @@ local function open(direct)
  if not direct then controls(true) end
  if perf then mark('openInput') end
 end
+-- A prayer has no spell slot, targeting or rune cost: the game's prayer component
+-- equips and activates it (prayers.activate). The game decides; a refusal it
+-- reports keeps the wheel open with the reason, like a refused spell.
+local function selectPrayer(record)
+ local ok,reason=prayers.activate(pc,record)
+ syncPrayers(true)
+ if not ok then
+  refusedId=record.id
+  M.message=reason or 'The game did not accept this prayer.'
+  return
+ end
+ recast.remember(record.id)
+ M.close()
+end
 local function selectSpell()
  if not panelAlive() then M.close();return end
  local group=state and state.groups[state.group]
  local selected=group and state.spell and group.spells[state.spell]
  if selected then
-  local unlocked=pc:GetProgressComponent():IsSpellUnlocked(selected.data)
-  setSpellUnlocked(group,selected,unlocked)
+  setSpellUnlocked(group,selected,spellUnlocked(selected))
  end
  local spell,reason=model.selection(state)
  if not spell then
-  if reason=='locked' then M.message='This spell has not been unlocked yet.';radial:InvalidSelectAudioTrigger() end
+  if reason=='locked' then
+   M.message=selected and selected.kind=='prayer' and 'This prayer has not been unlocked yet.' or 'This spell has not been unlocked yet.'
+   radial:InvalidSelectAudioTrigger()
+  end
   return
  end
  -- (model.selection returns the hovered spell checked above; anything else is checked here)
- if spell~=selected and not pc:GetProgressComponent():IsSpellUnlocked(spell.data) then M.message='This spell has not been unlocked yet.';return end
+ if spell~=selected and not spellUnlocked(spell) then M.message='This spell has not been unlocked yet.';return end
+ if spell.kind=='prayer' then return selectPrayer(spell) end
  -- The game is authoritative for cooldowns: never refuse a cast on the wheel's
  -- own estimate (other mods, e.g. UtilitySpellsNoCooldown, change the game's
  -- cast times). Always attempt it; the game refuses it if it must.
@@ -1060,6 +1098,7 @@ local function tick()
  if frame%12==0 or pc.bShowMouseCursor~=(state.input~='controller') then controls(true) end
  -- The game's open animation can reset the panel: re-hide it a few times a second.
  if frame%12==0 then hideNativeWheel() end
+ syncPrayers(false)
  if perf then mark('input') end
  ui.draw(state,dt,M.message,now,cooldowns,spell)
  if perf then mark('draw') end
