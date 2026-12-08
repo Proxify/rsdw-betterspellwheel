@@ -8,7 +8,10 @@ browse its spells, and cast without reaching for the mouse.
 
 ## Your skills. Your magic.
 
-- **Utility spells across 12 skills**, grouped using the game's actual progression data.
+- **Utility spells across 12 skills, plus Prayer**, grouped using the game's actual progression data.
+- **Prayers (game build 27119874 and later)**: the Prayer group shows the game's prayers with their
+  own icons, prayer-point costs, locked state and the active prayer. Choosing one equips and activates
+  it through the game's own prayer system; the game still decides (points, god alignment, cooldown).
 - **A clean, centred wheel:** the hovered spell's name, tool requirement and rune costs
   appear in the middle, with each rune count **green** when you carry enough and **red**
   when you don't. Its description sits in a tooltip bar under the wheel.
@@ -65,7 +68,7 @@ With a controller:
 | A / Cross | Choose the skill, then select its highlighted spell |
 | B / Circle | Back to skills; press again to close |
 | X / Square | Switch to the game's emote wheel |
-| LB / RB or L1 / R1 | Change pages when a skill has more than six spells |
+| LB / RB or L1 / R1 | Change pages when a skill has more than twelve spells |
 
 Release the stick after choosing a skill before pointing at its spells. Once a spell
 is selected, use the game's normal targeting controls (RT / R2 to confirm, LT / L2 to
@@ -83,7 +86,7 @@ Both features default to **off**, including when upgrading an older config.
 Edit `config.txt` with the game closed, then restart:
 
 - `QuickPick=true`: open the wheel normally, press the skill's label (`1`–`0`,
-  `-`, `=`), release, then press its spell number (`1`–`6`). `F`/`G` change pages.
+  `-`, `=`, `P` for Prayer), release, then press its spell number (`1`–`0`, `-`, `=`). `F`/`G` change pages.
   Holding a key never selects twice. Mouse motion or controller navigation takes
   over immediately; after four seconds, the next number chooses a skill again.
 - `SlotHotkeys=true`: set `Slot1Key` through `Slot8Key` to unused keys (`F1`–`F8`,
