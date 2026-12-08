@@ -54,7 +54,9 @@ return function(model)
    if branch and branch.count>0 then
     local angle=model.angle(x,y)
     -- Compress the stick angle into slice space so every slice is spellWiden times wider.
-    local d=model.delta(angle,branch.center)/C.spellWiden
+    -- A wide fan (Prayer: up to 12 slices, 240 degrees) is widened only to the full
+    -- stick circle, so every slice stays reachable; fans of six keep the 1.6 widening.
+    local d=model.delta(angle,branch.center)/math.min(C.spellWiden,2*math.pi/branch.span)
     if math.abs(d)<branch.span/2 then
      local index=math.floor((d+branch.span/2)/branch.step)
      local candidate=branch.first+index

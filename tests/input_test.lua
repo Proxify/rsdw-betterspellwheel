@@ -91,7 +91,7 @@ down={};axes={}
 local extra=dofile(root..'/Scripts/input.lua')(E2).new(pc,{quick=true,slots=true,keys={[1]='Z',[2]='X'}})
 queries=0;pc.IsInputKeyDown=function(...)queries=queries+1;return isDown(...)end
 down.One=true;down.Z=true
-local extraSample=extra.shortcuts(false);assert(extraSample.quick1 and extraSample.slot1 and queries==20,'12 numbers, 2 slots, 6 modifiers')
+local extraSample=extra.shortcuts(false);assert(extraSample.quick1 and extraSample.quick13==false and extraSample.slot1 and queries==21,'13 quick keys, 2 slots, 6 modifiers')
 queries=0;extra.shortcuts(true);assert(queries==8,'closed samples configured slots plus modifiers only')
 down.LeftShift=true;assert(extra.shortcuts(true).shortcutModifier);down.LeftShift=false
 extra.capture();assert(mappings.One and mappings.Equals and mappings.Z and mappings.X)
