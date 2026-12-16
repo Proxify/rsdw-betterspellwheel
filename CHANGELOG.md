@@ -1,3 +1,9 @@
+# 0.5.1 — Emote wheel (2026-12-16)
+
+- The game can display its emote wheel again. Press **H** or your assigned emote key.
+- Switching to emotes clears pending spell selections and returns control to the game.
+- The Windows installer now carries a digital signature from Restart Labs LLC.
+
 # 0.5.0 — Prayer group and game update 27123512 (2026-12-08)
 
 - New 13th wheel group: **Prayer**. It holds the utility spells of the game's new

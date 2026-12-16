@@ -12,30 +12,34 @@ other mod folders remain. Runtime data is untouched during updates.
 
 Commands: `/silent`, `/dir=<game folder>`, `/uninstall`, `/detect`.
 The log is `%TEMP%/BetterSpellWheel-install.log`. Exit 0 means success; failures
-return 1. The installer is unsigned. It refuses a running game, conflicting
+return 1. Restart Labs LLC signs the release installer. It refuses a running game, conflicting
 loader, old SpellBranches folder, or junction/symlink target.
 
 ## Build
 
-Run from the repository root, using Zig 0.13.0 and a clean copy of the tested
+Run from the repository root in a Windows x64 Native Tools Command Prompt with a clean copy of the tested
 Dragonwilds UE4SS bundle (3.0.1-f6d5f942). Dependencies and generated binaries are
 not stored in Git. Include the UE4SS MIT license with the bundle.
 
-```sh
-mkdir -p dist
-zig cc -target x86_64-windows-gnu -O2 -municode -Wl,--subsystem,windows \
-  -o dist/setup-stub.exe installer/setup.c -lshell32 -lole32 -ladvapi32 -luser32
-python3 tools/package.py
-python3 installer/build.py dist/setup-stub.exe /path/to/clean/ue4ss \
-  /path/to/dwmapi.dll installer/UE4SS-LICENSE.txt dist/BetterSpellWheel-0.4.4-setup.exe
-python3 tests/release_test.py dist/BetterSpellWheel-0.4.4.zip dist/BetterSpellWheel-0.4.4-setup.exe
+Use the Windows SDK and the Azure Artifact Signing client. Set `ARTIFACT_SIGNING_DLIB` to the x64
+`Azure.CodeSigning.Dlib.dll` if the tools are outside the default location. Supply `AZURE_TENANT_ID`,
+`AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` only in the build process environment.
+The build signs the complete installer and checks the certificate chain, publisher, timestamp and payload before saving it.
+
+```bat
+set RSENCE_SIGN=1
+mkdir dist
+cl /O2 /MT /utf-8 /D_CRT_SECURE_NO_WARNINGS /Fodist\setup.obj /Fedist\setup-stub.exe installer\setup.c /link /SUBSYSTEM:WINDOWS shell32.lib ole32.lib advapi32.lib user32.lib
+python tools/package.py
+python installer/build.py dist/setup-stub.exe inputs/ue4ss inputs/dwmapi.dll installer/UE4SS-LICENSE.txt dist/BetterSpellWheel-0.5.1-setup.exe
+python tests/release_test.py --signed dist/BetterSpellWheel-0.5.1.zip dist/BetterSpellWheel-0.5.1-setup.exe
 ```
 
 Both builders use `tools/release_manifest.py`. The EXE builder emits a companion
 `.manifest.json` with SHA-256 values for all payload entries, used by Windows
 installation checks. It also reads its payload back and verifies exact bytes.
 The setup stub derives its installed file list from those entries, including
-all production PNGs and Lua scripts.
+all production Lua scripts. The mod creates the artwork cache at runtime.
 
 Source adapted from this project's PlayerTrading installer. The BSWPAY01 payload
 format is documented in setup.c. No new external installer runtime is required.
