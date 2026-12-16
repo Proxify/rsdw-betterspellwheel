@@ -50,11 +50,15 @@ Keep only one wheel enabled.
 | --- | --- |
 | Q / your normal spell-wheel binding | Open the wheel |
 | Q / Escape | Close without selecting |
+| H / your normal emote binding | Open the game's emote wheel |
 | Hover an inner skill icon | Reveal that skill's spells |
 | Move outward + left-click | Select a spell, then use the game's normal casting controls |
 | Return to the inner ring | Change skills |
 | Right-click | Go back to skill selection |
 | WASD | Keep walking while the wheel is open |
+
+The spell wheel and emote wheel share one game panel. BetterSpellWheel hides
+only the original spell selector. The game controls emote selection and playback.
 
 With a controller:
 
