@@ -4,7 +4,7 @@
 // the BetterSpellWheel mod next to any other mods. Run again to update or uninstall.
 //
 // The files to install are appended to this exe by installer/build.py:
-//   [stub exe][entries...][u64 payload offset]["BSWPAY01"]
+//   [aligned stub][entries...][u64 payload offset]["BSWPAY01"][certificate table]
 //   entry = u32 name length, name (UTF-8, '/' separated), u64 size, bytes
 //
 // Command line (for scripting and tests):
@@ -24,6 +24,7 @@
 #include <string.h>
 #include <wchar.h>
 #include <stdarg.h>
+#include "rsence-sig.h"
 
 #define TITLE L"BetterSpellWheel installer"
 #define APP_ID L"1374490"
@@ -143,6 +144,7 @@ static int loadPayload(void)
     GetModuleFileNameW(NULL, self, MAX_PATH * 2);
     DWORD len = 0;
     char *all = readAll(self, &len);
+    len = (DWORD)rs_payload_len((const unsigned char *)all, len);
     if (!all || len < 16 || memcmp(all + len - 8, "BSWPAY01", 8)) { free(all); return 0; }
     unsigned long long off;
     memcpy(&off, all + len - 16, 8);
