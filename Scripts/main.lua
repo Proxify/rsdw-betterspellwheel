@@ -114,8 +114,6 @@ local pointerX,pointerY
 -- Gamepad X / Square while the wheel is open hands over to the game's emote wheel.
 local emoteWasDown=false
 local emoteHandoffAt=nil
-local emoteWheelActive=false
-local emoteWheelSeen=false -- native emote mode has been observed since the handoff
 local lastTime,frame,elapsed,lastSync=0,0,0,0
 M.cooldowns=cooldowns
 local function nativeOpen() return E.valid(input) and E.valid(pc) and input:IsOpen(pc,21) end   -- (input: a live instance, bindWorld)
@@ -126,73 +124,72 @@ local function sameObject(a,b)
  return oka and okb and aa==bb
 end
 
--- The native selector is suppressed at its visibility request, before it renders.
--- Hide the radial's grandparent panel, exactly like 0.3.0. The radial itself is
--- left live so its slices keep processing notify/highlight/select normally.
--- The game can animate/reset the panel's opacity and visibility on open and close.
--- With KeepNativeHidden (default) the panel is parked far off-screen with a render
--- translation at bind and close (the game doesn't animate that) and not re-hidden
--- on open or every few frames (PR6). PROVISIONAL: needs the native no-flash check
--- (first open, reopen, after a cast or emote, resolution change, respawn).
--- With KeepNativeHidden=false, visibility and opacity are still re-asserted.
--- The native panel is a game-owned widget that can be destroyed and rebuilt
--- (HUD changes, casting modes). Calling a UFunction on a freed widget is a
--- native fault pcall can't catch: a 0.4.0 test build crashed in
--- panel:SetVisibility while re-hiding it every tick. So: touch it only while
--- the wheel is open (and once on bind/close), and confirm it is still a live
--- object right before each write. The check is a lookup of its own object
--- path (a hash lookup on current UE4SS, a full object walk on older builds); a
--- class scan is the fallback if that form doesn't resolve. One tick never
--- checks it twice: the game can't free it during our tick (0.4.7).
+local function inEmotes()
+ return E.valid(pc) and sameObject(pc.CurrentInputMode,pc.EmotesInputMode)
+end
+-- WBP_Spellcasting_MainPanel switches between SpellRadialWidget and
+-- EmoteRadialWidget. Moving or hiding the panel also blanks the native H menu.
+-- Only change the spell child. Keep it alive for native highlight and casting.
+-- Validate the parent by path (class scan on older builds), then confirm it
+-- still owns this exact live child before touching the cached selector.
+local radialAddr,savedVisibility
 local panelPath,panelClass,panelAddr,panelFast
 local tickId,inTick,panelSeenTick=0,false,nil
 local function rememberPanel()
  panelPath,panelClass,panelAddr,panelFast,panelSeenTick=nil,nil,nil,nil,nil
  pcall(function()
   panelAddr=panel:GetAddress()
+  radialAddr=radial:GetAddress();savedVisibility=nil
   panelClass=panel:GetClass():GetFName():ToString()
   panelPath=panel:GetFullName():match('^%S+%s+(.+)$')
  end)
 end
 local function panelAlive()
- if not panelAddr then return false end
+ if not panelAddr or not radial then return false end
  if inTick and panelSeenTick==tickId then return true end
+ local live
  if panelFast~=false and panelPath then
   local ok,o=pcall(StaticFindObject,panelPath)
-  if ok and o and o:IsValid() and o:GetAddress()==panelAddr then panelFast=true;panelSeenTick=inTick and tickId or nil;return true end
-  if panelFast then panel,radial,panelAddr=nil,nil,nil;return false end
+  if ok and E.valid(o) and o:GetAddress()==panelAddr then panelFast=true;live=o end
  end
- local ok,list=pcall(FindAllOf,panelClass)
- if ok and type(list)=='table' then
-  for _,w in ipairs(list) do if w:GetAddress()==panelAddr then panelFast=false;panelSeenTick=inTick and tickId or nil;return true end end
+ if not panelFast then
+  local ok,list=pcall(FindAllOf,panelClass)
+  if ok and type(list)=='table' then
+   for _,w in ipairs(list) do
+    if w:GetAddress()==panelAddr then panelFast=false;live=w;break end
+   end
+  end
  end
- -- Gone: drop the cached widgets so bindWorld finds the new ones.
- panel,radial,panelAddr=nil,nil,nil
+ if E.alive(live) then
+  local child=live.SpellRadialWidget
+  if E.alive(child) and child:GetAddress()==radialAddr then
+   panelSeenTick=inTick and tickId or nil
+   return true
+  end
+ end
+ -- HUD rebuild or pending destruction. Never write through a retired wrapper.
+ panel,radial,panelAddr,M.radial,savedVisibility=nil,nil,nil,nil,nil
  return false
 end
 local function keepNativeOffscreen()
  if not (cfg.KeepNativeHidden and panelAlive()) then return end
- pcall(function() panel:SetRenderOpacity(0) end)
- pcall(function() panel:SetRenderTranslation({X=-20000,Y=-20000}) end)
+ radial:SetRenderOpacity(0)
+ radial:SetRenderTranslation({X=-20000,Y=-20000})
 end
-local function hideNativeWheel(panelIsAlive)
- if cfg.KeepNativeHidden then return end
- if not panelIsAlive and not panelAlive() then return end
- pcall(function() panel:SetVisibility(2) end)
- pcall(function() panel:SetRenderOpacity(0) end)
+local function hideNativeWheel()
+ if cfg.KeepNativeHidden or not panelAlive() then return end
+ if savedVisibility==nil then savedVisibility=radial:GetVisibility() end
+ radial:SetVisibility(2)
+ radial:SetRenderOpacity(0)
 end
--- KeepNativeHidden (default on): the native panel stays at opacity 0 permanently,
--- so neither the open nor the close of the native wheel can ever flash on screen.
--- Set KeepNativeHidden=false in config.txt to restore opacity after each cast/close.
-local function restoreNativePanel()
- if panelAlive() then
-  pcall(function() panel:SetRenderOpacity(1) end)
-  pcall(function() panel:SetRenderTranslation({X=0,Y=0}) end)
- end
+local function restoreNativeWheel()
+ if not panelAlive() then return end
+ radial:SetRenderOpacity(1)
+ radial:SetRenderTranslation({X=0,Y=0})
+ if savedVisibility~=nil then radial:SetVisibility(savedVisibility);savedVisibility=nil end
 end
-local function showNativePanel()
- if cfg.KeepNativeHidden then return end
- restoreNativePanel()
+local function showNativeWheel()
+ if not cfg.KeepNativeHidden then restoreNativeWheel() end
 end
 local function controls(on)
  pc.bShowMouseCursor=on
@@ -237,8 +234,8 @@ function M.close()
  if ui and E.valid(ui.root) then ui.hide() end
  nativeWasOpen=false
  if cfg.KeepNativeHidden then keepNativeOffscreen()
- else restoreNativePanel() end
- if panelAlive() and nativeOpen() then pcall(function() panel:SetVisibility(0) end) end
+ else restoreNativeWheel() end
+ emoteHandoffAt=nil
  if M.open then
   M.open=false
   if state then model.close(state) end
@@ -349,7 +346,9 @@ local function bindWorld()
  local found=currentController()
  if not E.valid(found) or not E.valid(found.Pawn) then
   if M.open then M.close() end
+  restoreNativeWheel()
   restore();if device then device.shutdown();device=nil end;pc=nil;radial=nil;M.radial=nil
+  panel,panelAddr,emoteHandoffAt=nil,nil,nil
   pcPath,pcAddr,pcAnchored,pawnAddrBound=nil,nil,false,nil
   catalogueGroups=nil;unlockRefreshAt={}
   pawnSeen,pawnSince=nil,nil
@@ -379,13 +378,12 @@ local function bindWorld()
  input=liveOf('InputManagerUIAPI',false)
  if not (E.alive(panel) and E.alive(input)) then radial=nil;M.radial=nil;return false end
  component=nil;pcall(function() component=pc:GetSpellcastingComponent() end)
- if E.valid(panel) then rememberPanel() end
  if not E.alive(component) then radial=nil;M.radial=nil;return false end
+ rememberPanel()
+ if not panelAlive() then return false end
  log('bound to the world ('..SETTLE..' s after the player arrived)')
  -- Pre-hide at opacity 0 so the first native open never renders a visible frame.
  keepNativeOffscreen()
- -- Do not hide or detach the native radial during world binding. It is only
- -- suppressed in response to the spell-wheel open lifecycle.
  return true
 end
  local function gameTime()
@@ -398,9 +396,11 @@ end
 -- Its clock is the world time; GameState:GetServerWorldTimeSeconds() is the
 -- fallback when a stamp lies in the client's future (server-stamped casts).
 -- Pending-kill aware validity (respawn, travel): skip rather than read.
+-- The UObject wrapper's IsValid shadows KismetSystemLibrary:IsValid.
+local engineValid=StaticFindObject('/Script/Engine.KismetSystemLibrary:IsValid')
 function E.alive(x)
  if not E.valid(x) then return false end
- local ok,alive=pcall(function() return E.clock:IsValid(x) end)
+ local ok,alive=pcall(engineValid,E.clock,x)
  return ok and alive==true
 end
 -- The magic component is asked from the live pawn each time (GetComponentByClass,
@@ -607,7 +607,7 @@ local function open(direct)
  -- If the native panel was rebuilt, rebind first instead of using stale widgets.
  if not panelAlive() then return end
  if perf then mark('openPanelCheck') end
- hideNativeWheel(true)
+ hideNativeWheel()
  if perf then mark('openHide') end
  openWasDown=device and device.sample(OPEN_KEYS).open==true or false
  restore()
@@ -643,7 +643,7 @@ local function open(direct)
  if ui then ui.last='' end
  if direct then ui.resize(true) else ui.show() end
  if perf then mark('openView') end
- emoteHandoffAt=nil;emoteWheelActive=false;emoteWheelSeen=false
+ emoteHandoffAt=nil
  emoteWasDown=device.sample(EMOTE_KEYS).emote==true
  local dpi=E.layout:GetViewportScale(pc)
  -- Start at the wheel's centre (the dead zone), so opening never pre-selects a skill.
@@ -744,7 +744,7 @@ local function selectSpell()
   M.open=false
   model.close(state)
   if ui and E.valid(ui.root) then ui.hide() end
-  showNativePanel()
+  showNativeWheel()
   M.queue={}
  end
 end
@@ -793,14 +793,22 @@ local PAD_KEYS={'accept','back','close','previous','next','up','down','left','ri
 -- opening the wheel syncs from the game straight away.
 local WATCH=10
 local watchUntil=-1e9
+-- Release only our UI and mappings. GameOnly or CloseWidget here would
+-- dismiss the emote menu that now owns input.
+local function yieldToEmotes()
+ M.open=false;nativeWasOpen=false
+ if state then model.close(state) end
+ if ui and E.valid(ui.root) then ui.hide() end
+ if device then device.release(true,true) end
+ M.queue={};shortcuts.reset();recast.disarm()
+ showNativeWheel()
+end
 local lastTickClock=os.clock()
 local function tick()
  local clockNow=os.clock()
  elapsed=elapsed+math.max(0,clockNow-lastTickClock);lastTickClock=clockNow
  frame=frame+1
  if not cfg.Enabled or M.disabled then return end
- -- Bind objects without modifying visibility. The lifecycle hook below is
- -- responsible for replacing the spell selector only when the game opens it.
  local bound=bindWorld()
  if perf then mark('bind') end
  if not bound then return end
@@ -809,21 +817,11 @@ local function tick()
   if M.open or hasSlotKeys then
    local mode=pc.CurrentInputMode
    local gameplay=E.valid(mode) and mode:GetFName():ToString()=='DIM_Gameplay'
-   local active=M.open or (gameplay and not pc.bShowMouseCursor and not pending and not device.draining and not emoteWheelActive and not emoteHandoffAt)
+   local active=M.open or (gameplay and not pc.bShowMouseCursor and not pending and not device.draining and not emoteHandoffAt)
    shortcutEdges=shortcuts.edges(device.shortcuts(not M.open),active)
   else shortcuts.reset() end
  end
- -- The emote wheel is a separate native UI. If the player opens it while
- -- BetterSpellWheel is active, yield input ownership without resetting the
- -- game's input mode (controls(false) would force GameOnly and dismiss emotes).
- if M.open and E.valid(pc) and sameObject(pc.CurrentInputMode,pc.EmotesInputMode) then
-  M.open=false
-  if state then model.close(state) end
-  if ui and E.valid(ui.root) then ui.hide() end
-  if device then device.release(true,true) end
-  M.queue={}
-  return
- end
+ if M.open and inEmotes() then yieldToEmotes();return end
  -- Once the native open lifecycle has handed ownership to BetterSpellWheel,
  -- the native IsOpen flag is no longer authoritative: the game's input mode
  -- can clear it during takeover. Closing is handled by the replacement's own
@@ -903,35 +901,13 @@ local function tick()
   end
  end
  if perf then mark('cooldown') end
- if not M.open and (emoteWheelActive or emoteHandoffAt) then
-  local sample=device.sample(EMOTE_KEYS)
-  local t=os.clock()
-  -- Switch back from the native emote wheel with a fresh X / Square press.
-  -- Don't rely solely on CurrentInputMode: some builds keep reporting the prior
-  -- mode while the native emote wheel is displayed. This flag is set only when
-  -- BetterSpellWheel hands off to emotes, so gameplay presses remain unaffected.
-  if emoteWheelActive and sample.emote and not emoteWasDown then
-   emoteWasDown=true
-   emoteWheelActive=false
-   emoteHandoffAt=nil
-   if perf then mark('closed') end
-   open()
-   if perf then mark('openWheel') end
-   return
-  end
-  emoteWasDown=sample.emote==true
-  -- Once the emote wheel has opened and then closed again, a later X press
-  -- belongs to the game and must not bring the spell wheel back.
-  if emoteWheelActive then
-   if E.valid(pc) and sameObject(pc.CurrentInputMode,pc.EmotesInputMode) then emoteWheelSeen=true
-   elseif emoteWheelSeen then emoteWheelActive=false;emoteWheelSeen=false end
-  end
-  -- A handed-over emote press: if the game did not switch to its emote mode,
-  -- give gameplay input back so we never leave the UI input mode behind.
-  if emoteHandoffAt then
-   if E.valid(pc) and sameObject(pc.CurrentInputMode,pc.EmotesInputMode) then emoteHandoffAt=nil
-   elseif t-emoteHandoffAt>.6 then emoteHandoffAt=nil;emoteWheelActive=false;controls(false) end
-  end
+ -- During controller handoff the shared panel can still report an open
+ -- spell wheel. Wait for the native switch. Never reopen on a gameplay X.
+ if emoteHandoffAt then
+  if inEmotes() then emoteHandoffAt=nil;return end
+  if elapsed-emoteHandoffAt<=.6 then return end
+  emoteHandoffAt=nil
+  if not nativeOpen() then controls(false) end
  end
  if not M.open then
   -- Construct the retained view and warm its icons while closed, during world
@@ -946,6 +922,8 @@ local function tick()
   -- separate Q toggle or interpret Y taps ourselves (Y may also mount).
   local isNativeOpen=nativeOpen()
   if isNativeOpen and not nativeWasOpen then
+   -- H can open the same parent directly, without a preceding spell open.
+   if inEmotes() then return end
    nativeWasOpen=true
    if perf then mark('closed') end
    open()
@@ -986,12 +964,8 @@ local function tick()
  -- X / Square: hand over to the game's native emote wheel (its binding is not
  -- consumed by our input context, so it receives the press itself).
  if sample.emote and not emoteWasDown then
-  emoteWasDown=true;emoteHandoffAt=os.clock();emoteWheelActive=true;emoteWheelSeen=false
-  M.open=false
-  if state then model.close(state) end
-  if ui and E.valid(ui.root) then ui.hide() end
-  if device then device.release(true,true) end
-  M.queue={}
+  emoteWasDown=true;emoteHandoffAt=elapsed
+  yieldToEmotes()
   return
  end
  emoteWasDown=sample.emote==true
@@ -1062,7 +1036,7 @@ local function tick()
  end
  -- Game HUD activation can restore game input underneath custom UI.
  if frame%12==0 or pc.bShowMouseCursor~=(state.input~='controller') then controls(true) end
- -- The game's open animation can reset the panel: re-hide it a few times a second.
+ -- Reassert temporary suppression only while browsing spells.
  if frame%12==0 then hideNativeWheel() end
  if perf then mark('input') end
  ui.draw(state,dt,M.message,now,cooldowns,spell)
@@ -1072,7 +1046,7 @@ function M.shutdown()
  M.disabled=true
  unmuteSelectSound()
  M.close()
- restoreNativePanel()
+ restoreNativeWheel()
  M.radial=nil
  if pending and E.valid(component) then component:CancelSpellcasting() end
  restore()
@@ -1145,7 +1119,7 @@ M.handle=LoopInGameThreadWithDelay(1,function()
  if perf then perfTick(started) end
  if not ok then
   log('Disabled after error; restoring native controls: '..tostring(err));M.disabled=true
-  pcall(M.close);pcall(restoreNativePanel);pcall(restore);if device then pcall(device.shutdown) end
+  pcall(M.close);pcall(restoreNativeWheel);pcall(restore);if device then pcall(device.shutdown) end
  end
 end)
 log('Loaded '..M.version..'. Open the spell wheel with your normal key (Q).')

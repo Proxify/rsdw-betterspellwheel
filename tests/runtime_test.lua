@@ -18,6 +18,7 @@ spell.GetModulesOfType=function()return{}end
 local record={id='USD_Test',name='Test Spell',skill='Woodcutting',level=1,unlocked=true,data=spell,cooldown=0,description='Test'}
 local unlockChecks=0
 local pc=obj('pc');pc.Pawn=obj('pawn');pc.PlayerState=obj('state');pc.CurrentInputMode=obj('DIM_Gameplay')
+pc.EmotesInputMode=obj('DIM_EmoteMenu')
 -- gameUnlocked/perkUnlocked: the game's state when it differs from the cached catalogue record
 local gameUnlocked,perkUnlocked=nil,false
 function pc:GetSkillPerkComponent()local p=obj("perks");p.IsPerkUnlocked=function()return perkUnlocked end;return p end
@@ -36,11 +37,20 @@ function component:Client_NotifySelectedSpell(d,slot) calls=calls+1;self.Selecte
 function component:CancelSpellcasting()pc.CurrentInputMode=obj('DIM_Gameplay')end
 function pc:GetSpellcastingComponent()return component end
 local panel=obj('panel');local panelAlive,panelWrites,opacityWrites,translationWrites,visibilityWrites=true,0,0,0,0
-function panel:SetRenderOpacity()panelWrites=panelWrites+1;opacityWrites=opacityWrites+1 end;function panel:SetVisibility()panelWrites=panelWrites+1;visibilityWrites=visibilityWrites+1 end
-function panel:SetRenderTranslation()panelWrites=panelWrites+1;translationWrites=translationWrites+1 end
+local sharedWrites=0
+function panel:SetRenderOpacity(v)sharedWrites=sharedWrites+1;self.opacity=v end
+function panel:SetVisibility(v)sharedWrites=sharedWrites+1;self.visibility=v end
+function panel:SetRenderTranslation(v)sharedWrites=sharedWrites+1;self.offset=v end
 function panel:GetClass()return {GetFName=function()return {ToString=function()return 'WBP_Spellcasting_MainPanel_C' end}end}end
 function panel:GetFullName()return 'WBP_Spellcasting_MainPanel_C /Engine/Transient.Panel_0' end
 local radial=obj('radial');radial.Slices={GetArrayNum=function()return 12 end};radial.RadialSlice_0={SpellSlotNum=0}
+-- Build 27268064: the native switcher displays one of two children of this panel.
+panel.SpellRadialWidget=radial
+panel.EmoteRadialWidget=obj('emotes')
+function radial:SetRenderOpacity(v)self.opacity=v;panelWrites=panelWrites+1;opacityWrites=opacityWrites+1 end
+function radial:SetVisibility(v)self.visibility=v;panelWrites=panelWrites+1;visibilityWrites=visibilityWrites+1 end
+function radial:GetVisibility()return self.visibility or 4 end
+function radial:SetRenderTranslation(v)self.offset=v;panelWrites=panelWrites+1;translationWrites=translationWrites+1 end
 radial.SpellbookSelector={RadioGroup={GetSelectedValue=function()return book end}}
 radial.RequirementText={GetText=function()return {ToString=function()return '-'end}end}
 function radial:GetOuter()return {GetOuter=function()return panel end}end
@@ -76,6 +86,7 @@ local panelPathLookups=0
 function pc:GetFullName()return 'BP_PlayerController_C '..PC_PATH end
 local magicComponentLookups=0
 function StaticFindObject(path)
+ if path=='/Script/Engine.KismetSystemLibrary:IsValid' then return function(_,o)return o and o:IsValid() and not o.retired end end
  if path=='/Engine/Transient.Panel_0' then panelPathLookups=panelPathLookups+1;return panelAlive and panel or nil end
  if path==PC_PATH then if pcAtPath==nil then return pc end;return pcAtPath or nil end
  if path==MAGIC_PATH then return magicAtPath end
@@ -152,6 +163,8 @@ local function finish()pc.CurrentInputMode=obj('DIM_Gameplay');ticks(25)end
 local function sameSlots(expectedIndex,expected)
  for i=1,48 do assert(component.SelectedSpells[i]==(i==expectedIndex and expected or original),'unexpected slot '..i)end
 end
+assert(sharedWrites==0,'H: binding must not hide or move the shared emote panel')
+assert(radial.opacity==0 and radial.offset.X<0,'the stock spell selector stays parked')
 -- Denied cast retains the UI and all slots.
 local scansBeforeOpen=catalogueScans
 denied=true;local opacityBeforeOpen,translationBeforeOpen,visibilityBeforeOpen=opacityWrites,translationWrites,visibilityWrites
@@ -263,6 +276,81 @@ ticks(60);assert(panelWrites==writes,'no writes to a dead panel');assert(not mod
 select();assert(panelWrites==writes and not mod.disabled,'selecting with a dead panel is safe')
 native=false;ticks(30)
 panelAlive=true;native=true;ticks(30);assert(mod.open,'reopens once the panel is live again');keys[0x1B]();ticks();mod.shutdown()
+-- A live parent can already own a different selector after a HUD rebuild.
+for _,retired in ipairs({false,true}) do
+ mod=realDofile(root..'/Scripts/main.lua');ticks(340);open()
+ local before=panelWrites
+ if retired then radial.retired=true else panel.SpellRadialWidget=obj('new child') end
+ mod.close()
+ assert(not mod.radial and panelWrites==before,'no writes to a retired or detached spell selector')
+ radial.retired=nil;panel.SpellRadialWidget=radial
+ ticks(30);assert(mod.radial==radial);mod.shutdown()
+end
+do
+ local castCount=calls
+ for _,park in ipairs({true,false}) do
+  mod=realDofile(root..'/Scripts/main.lua');mod.cfg.KeepNativeHidden=park
+  native=false;pc.CurrentInputMode=obj('DIM_Gameplay');ticks(340)
+  -- Direct H, including a build where the shared panel reports spellcasting open.
+  for _,both in ipairs({false,true}) do
+   pc.CurrentInputMode=pc.EmotesInputMode;native=both;ticks(12)
+   assert(not mod.open and not captured and pc.CurrentInputMode==pc.EmotesInputMode)
+   keys[1]();keys[0x1B]();ticks()
+   assert(not mod.open and calls==castCount and sharedWrites==0)
+   native=false;pc.CurrentInputMode=obj('DIM_Gameplay');ticks(3)
+  end
+  -- H while browsing spells: a queued spell click must not leak through.
+  open();keys[1]();pc.CurrentInputMode=pc.EmotesInputMode;ticks(12)
+  assert(not mod.open and not captured and calls==castCount and #mod.queue==0)
+  assert(pc.CurrentInputMode==pc.EmotesInputMode and sharedWrites==0)
+  -- Q can switch back without the parent ever closing.
+  pc.CurrentInputMode=obj('DIM_Gameplay');ticks(3);assert(mod.open and captured)
+  padSample={emote=true};ticks(3);assert(not mod.open and not captured)
+  pc.CurrentInputMode=pc.EmotesInputMode;ticks(4);padSample={};ticks()
+  native=false;pc.CurrentInputMode=obj('DIM_Gameplay');padSample={emote=true};ticks(3)
+  assert(not mod.open and not captured,'a gameplay X after emotes must not open spells')
+  padSample={};ticks();open()
+  -- A switch that did not open emotes must not leave the player captured.
+  padSample={emote=true};ticks();native=false;padSample={};ticks(50)
+  assert(not mod.open and not captured and not pc.bShowMouseCursor)
+  open();keys[0x1B]();ticks();sameSlots()
+  assert(not mod.open and calls==castCount and sharedWrites==0)
+  mod.shutdown()
+  assert(radial.opacity==1 and radial.offset.X==0 and radial:GetVisibility()==4)
+ end
+ print('PASS: native H, Q to H and back, controller handoff and gameplay X in both suppression modes')
+end
+-- The optional TEST console probe must report an invisible shared panel or
+-- an empty selector without changing any widget, even during a rebuild.
+do
+ local originalFind=FindAllOf
+ function FindAllOf(name)
+  if name=='WBP_Spellcasting_MainPanel_C' then return {panel} end
+  return originalFind(name)
+ end
+ mod=realDofile(root..'/Scripts/main.lua');ticks(340)
+ local probe=root..'/tests/probe_emotes.lua'
+ local emotes=panel.EmoteRadialWidget
+ panel.WidgetSwitcher=obj('switcher')
+ panel.WidgetSwitcher.GetActiveWidgetIndex=function()return 1 end
+ local slices=6
+ emotes.Slices={GetArrayNum=function()return slices end}
+ for _,o in ipairs({panel,radial,emotes}) do
+  o.RenderTransform={Translation=o.offset or {X=0,Y=0}}
+  o.GetVisibility=o.GetVisibility or function()return 4 end
+  o.GetRenderOpacity=function(self)return self.opacity or 1 end
+ end
+ local before=panelWrites
+ local status=realDofile(probe)
+ assert(status:find('custom=false switch=1 slices=6',1,true))
+ assert(status:find('spells visibility=4 opacity=0.00 offset=-20000,-20000',1,true))
+ panel.opacity=0;slices=0
+ status=realDofile(probe)
+ assert(status:find('slices=0',1,true) and status:find('panel visibility=4 opacity=0.00',1,true))
+ panel.opacity=nil;emotes.retired=true
+ assert(not pcall(realDofile,probe) and before==panelWrites and sharedWrites==0)
+ emotes.retired=nil;FindAllOf=originalFind;mod.shutdown()
+end
 -- Controller opens via native wheel, selects a skill, enters, and casts once.
 mod=realDofile(root..'/Scripts/main.lua');usingPad=true;padSample={};ticks(320);native=true;x,y=0,0;ticks(20)
 assert(mod.open and captured and mod.state.input=='controller')
