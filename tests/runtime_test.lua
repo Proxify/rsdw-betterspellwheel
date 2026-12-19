@@ -181,7 +181,7 @@ open();select();component:CancelSpellcasting();ticks(25);sameSlots()
 book=3;component.SelectedSpells[37]=empty;open();select();sameSlots(37,spell);finish();sameSlots(37,empty)
 component.SelectedSpells[37]=original
 -- A newer server update wins over our saved slot.
-book=0;open();select();component.SelectedSpells[1]=newer;finish();sameSlots(1,newer);component.SelectedSpells[1]=original
+book=0;open();assert(panel.opacity==0 and panel.offset.X<0);select();assert(panel.opacity==1 and panel.offset.X==0,'accepted cast restores parent panel');component.SelectedSpells[1]=newer;finish();sameSlots(1,newer);component.SelectedSpells[1]=original
 -- Changing books during targeting must restore the old book, not clobber the new one.
 book=1;open();select();sameSlots(13,spell);book=2;finish();sameSlots();book=0
 -- Locked entries and non-target areas never start a temporary selection.
@@ -292,33 +292,73 @@ do
   mod=realDofile(root..'/Scripts/main.lua');mod.cfg.KeepNativeHidden=park
   native=false;pc.CurrentInputMode=obj('DIM_Gameplay');ticks(340)
   -- Direct H, including a build where the shared panel reports spellcasting open.
+  local sharedBeforeDirectH=sharedWrites
   for _,both in ipairs({false,true}) do
    pc.CurrentInputMode=pc.EmotesInputMode;native=both;ticks(12)
    assert(not mod.open and not captured and pc.CurrentInputMode==pc.EmotesInputMode)
    keys[1]();keys[0x1B]();ticks()
-   assert(not mod.open and calls==castCount and sharedWrites==0)
+   assert(not mod.open and calls==castCount and sharedWrites==sharedBeforeDirectH)
    native=false;pc.CurrentInputMode=obj('DIM_Gameplay');ticks(3)
   end
-  -- H while browsing spells: a queued spell click must not leak through.
-  open();keys[1]();pc.CurrentInputMode=pc.EmotesInputMode;ticks(12)
+  -- H while browsing spells: parent panel is parked while open to block native
+  -- Border_35 click interception, then immediately restored on H without leaking clicks.
+  open();assert(panel.opacity==0 and panel.offset.X<0,'open parks parent panel offscreen')
+  keys[1]();pc.CurrentInputMode=pc.EmotesInputMode;ticks(12)
   assert(not mod.open and not captured and calls==castCount and #mod.queue==0)
-  assert(pc.CurrentInputMode==pc.EmotesInputMode and sharedWrites==0)
+  assert(pc.CurrentInputMode==pc.EmotesInputMode and panel.opacity==1 and panel.offset.X==0,'H restores parent panel')
   -- Q can switch back without the parent ever closing.
-  pc.CurrentInputMode=obj('DIM_Gameplay');ticks(3);assert(mod.open and captured)
-  padSample={emote=true};ticks(3);assert(not mod.open and not captured)
+  pc.CurrentInputMode=obj('DIM_Gameplay');ticks(3);assert(mod.open and captured and panel.opacity==0 and panel.offset.X<0)
+  padSample={emote=true};ticks(3);assert(not mod.open and not captured and panel.opacity==1 and panel.offset.X==0)
   pc.CurrentInputMode=pc.EmotesInputMode;ticks(4);padSample={};ticks()
   native=false;pc.CurrentInputMode=obj('DIM_Gameplay');padSample={emote=true};ticks(3)
   assert(not mod.open and not captured,'a gameplay X after emotes must not open spells')
   padSample={};ticks();open()
   -- A switch that did not open emotes must not leave the player captured.
   padSample={emote=true};ticks();native=false;padSample={};ticks(50)
-  assert(not mod.open and not captured and not pc.bShowMouseCursor)
-  open();keys[0x1B]();ticks();sameSlots()
-  assert(not mod.open and calls==castCount and sharedWrites==0)
+  assert(not mod.open and not captured and not pc.bShowMouseCursor and panel.opacity==1 and panel.offset.X==0)
+  open();assert(panel.opacity==0 and panel.offset.X<0);keys[0x1B]();ticks();sameSlots()
+  assert(not mod.open and calls==castCount and panel.opacity==1 and panel.offset.X==0,'Esc restores parent panel')
   mod.shutdown()
+  assert(panel.opacity==1 and panel.offset.X==0,'shutdown restores parent panel')
   assert(radial.opacity==1 and radial.offset.X==0 and radial:GetVisibility()==4)
  end
  print('PASS: native H, Q to H and back, controller handoff and gameplay X in both suppression modes')
+end
+do
+ local gameOnlyCalls,closeWidgetCalls=0,0
+ local origGameOnly,origClose=lib.SetInputMode_GameOnly,input.CloseWidgetIfOpen
+ function lib:SetInputMode_GameOnly(...) gameOnlyCalls=gameOnlyCalls+1;return origGameOnly(self,...) end
+ function input:CloseWidgetIfOpen(...) closeWidgetCalls=closeWidgetCalls+1;return origClose(self,...) end
+ mod=realDofile(root..'/Scripts/main.lua');ticks(340)
+ -- Native spell hotkey casts while the wheel is open: placement/casting modes
+ -- must dismiss BetterSpellWheel without GameOnly, CloseWidget, or cursor lock.
+ for _,modeId in ipairs({'DIM_SpellPlacementMode','DIM_SpellcastingMode'}) do
+  for _,staleNative in ipairs({false,true}) do
+   pc.CurrentInputMode=obj('DIM_RadialMenu');open();assert(mod.open and captured)
+   gameOnlyCalls,closeWidgetCalls=0,0
+   pc.bShowMouseCursor=false;native=staleNative;pc.CurrentInputMode=obj(modeId)
+   ticks(15)
+   assert(not mod.open and not captured,'native hotkey ('..modeId..') yields custom wheel')
+   assert(panel.opacity==1 and panel.offset.X==0,'native hotkey yield restores parent panel')
+   assert(pc.CurrentInputMode:GetFName():ToString()==modeId,'native casting mode stays intact')
+   assert(not pc.bShowMouseCursor,'custom wheel must not re-enable cursor during native cast')
+   assert(gameOnlyCalls==0 and closeWidgetCalls==0,'yield must not call GameOnly or CloseWidget')
+   native=false;pc.CurrentInputMode=obj('DIM_Gameplay');ticks(3)
+  end
+ end
+ -- Native radial closes straight back to gameplay after DIM_RadialMenu was seen.
+ pc.CurrentInputMode=obj('DIM_RadialMenu');open();assert(mod.open and captured)
+ gameOnlyCalls,closeWidgetCalls=0,0
+ pc.bShowMouseCursor=false;native=false;pc.CurrentInputMode=obj('DIM_Gameplay')
+ ticks(15)
+ assert(not mod.open and not captured and not pc.bShowMouseCursor,'leaving DIM_RadialMenu closes wheel')
+ assert(gameOnlyCalls==0 and closeWidgetCalls==0,'leaving DIM_RadialMenu yields without forcing GameOnly')
+ -- Reopening works cleanly after a native hotkey yield.
+ pc.CurrentInputMode=obj('DIM_RadialMenu');open();assert(mod.open and captured)
+ keys[0x1B]();ticks();assert(not mod.open)
+ pc.CurrentInputMode=obj('DIM_Gameplay');mod.shutdown()
+ lib.SetInputMode_GameOnly,input.CloseWidgetIfOpen=origGameOnly,origClose
+ print('PASS: native hotkey yield (SpellPlacement/Spellcasting/leaving DIM_RadialMenu) closes wheel cleanly')
 end
 -- The optional TEST console probe must report an invisible shared panel or
 -- an empty selector without changing any widget, even during a rebuild.
@@ -340,7 +380,7 @@ do
   o.GetVisibility=o.GetVisibility or function()return 4 end
   o.GetRenderOpacity=function(self)return self.opacity or 1 end
  end
- local before=panelWrites
+ local before,sharedBefore=panelWrites,sharedWrites
  local status=realDofile(probe)
  assert(status:find('custom=false switch=1 slices=6',1,true))
  assert(status:find('spells visibility=4 opacity=0.00 offset=-20000,-20000',1,true))
@@ -348,7 +388,7 @@ do
  status=realDofile(probe)
  assert(status:find('slices=0',1,true) and status:find('panel visibility=4 opacity=0.00',1,true))
  panel.opacity=nil;emotes.retired=true
- assert(not pcall(realDofile,probe) and before==panelWrites and sharedWrites==0)
+ assert(not pcall(realDofile,probe) and before==panelWrites and sharedWrites==sharedBefore)
  emotes.retired=nil;FindAllOf=originalFind;mod.shutdown()
 end
 -- Controller opens via native wheel, selects a skill, enters, and casts once.

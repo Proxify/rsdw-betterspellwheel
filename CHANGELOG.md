@@ -1,3 +1,9 @@
+# 0.5.2 — Click selection and native hotkeys (2026-12-18)
+
+- Left-clicking a spell in BetterSpellWheel always casts the selected spell instead of the game's cached native wheel slot (fixes a 0.5.1 regression where the hidden native spell panel intercepted clicks while keeping the emote wheel visible).
+- Pressing a native spell quick-access hotkey (1–8) while BetterSpellWheel is open closes the wheel and returns cursor control to the game.
+- The emote wheel (**H** from gameplay or while BetterSpellWheel is open) remains visible.
+
 # 0.5.1 — Emote wheel (2026-12-16)
 
 - The game can display its emote wheel again. Press **H** or your assigned emote key.
