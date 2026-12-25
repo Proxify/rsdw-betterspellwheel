@@ -72,7 +72,19 @@ function S.new(cfg,model)
   return edges
  end
  function s.quick(state,edges,now,yielded)
-  if not cfg.quick then return end
+  if not cfg.quick then
+   for i=1,12 do
+    if edges['quick'..i] then
+     local branch=model.branch(state)
+     if branch and i<=branch.count then
+      state.spell=branch.first+i-1;state.zone='spell'
+      return 'select'
+     end
+     return
+    end
+   end
+   return
+  end
   if yielded or now>s.untilTime then s.stage='skills' end
   state.quickStage=s.stage
   for i=1,13 do

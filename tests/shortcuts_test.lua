@@ -24,6 +24,41 @@ assert(not s.quick(state,{quick6=true},2),'out of range spell does nothing')
 s.quick(state,{quick1=true},6);assert(state.group==1 and s.stage=='spells','timeout selects a skill')
 s.quick(state,{quick12=true},6.1,true);assert(state.group==12,'mouse/controller resets stage')
 s.reset({});s.quick(state,{quick13=true},7);assert(state.group==13,'[ picks Prayer')
+-- QuickPick=true with a mouse-hovered skill stays in two-step skill stage until a skill key is pressed.
+s.reset({});state.group=2;state.zone='skill'
+assert(s.quick(state,{quick1=true},8,true)=='group' and state.group==1 and s.stage=='spells','QuickPick=true hover resets stage to skills')
+-- Default config (QuickPick=false): number keys 1-= cast the active branch's numbered spell directly.
+local defaultCfg=S.parse('')
+local multiRecords={{id='USD_Test',name='First',skill='Woodcutting',level=1,unlocked=true},{id='USD_Second',name='Second',skill='Woodcutting',level=2,unlocked=true},{id='USD_Locked',name='Locked',skill='Woodcutting',level=3,unlocked=false}}
+for i=1,14 do multiRecords[#multiRecords+1]={id='USD_R'..i,name='Rune '..i,skill='Runecrafting',level=i,unlocked=true} end
+local dGroups=model.catalogue(multiRecords)
+local dState=model.new(dGroups);local ds=S.new(defaultCfg,model)
+ds.reset({})
+assert(not ds.quick(dState,ds.edges({quick1=true},true),0),'center deadzone with no active skill does nothing')
+assert(dState.group==nil and dState.spell==nil)
+ds.edges({},true)
+model.setGroup(dState,1);dState.zone='skill'
+assert(ds.quick(dState,ds.edges({quick2=true,quick1=true},true),1)=='select' and dState.spell==1 and dState.zone=='spell','hovered skill + 1 selects first spell')
+assert(model.selection(dState).id=='USD_Test')
+assert(not ds.quick(dState,ds.edges({quick1=true},true),1.1),'held number key does not repeat')
+ds.edges({},true)
+assert(not ds.quick(dState,ds.edges({quick2=true,shortcutModifier=true},true),1.2),'modifier combo ignored')
+assert(not ds.quick(dState,ds.edges({quick2=true},true),1.3),'modifier release cannot fire held number key')
+ds.edges({},true)
+assert(ds.quick(dState,ds.edges({quick2=true},true),1.4)=='select' and dState.spell==2 and model.selection(dState).id=='USD_Second','active spell zone + 2 selects second spell')
+ds.edges({},true)
+assert(ds.quick(dState,ds.edges({quick3=true},true),1.5)=='select' and dState.spell==3,'locked spell is selected for normal locked feedback')
+local lockedSel,lockedReason=model.selection(dState);assert(lockedSel==nil and lockedReason=='locked')
+ds.edges({},true);dState.spell=nil;dState.zone='skill'
+assert(not ds.quick(dState,ds.edges({quick4=true},true),1.6),'out-of-range number does nothing')
+assert(dState.spell==nil and dState.zone=='skill')
+ds.edges({},true)
+assert(not ds.quick(dState,ds.edges({quick13=true},true),1.7),'[ is ignored when QuickPick=false')
+ds.edges({},true)
+model.setGroup(dState,8);model.turnPage(dState,1)
+assert(ds.quick(dState,ds.edges({quick2=true},true),2)=='select' and dState.spell==14 and model.selection(dState).id=='USD_R14','paged branch maps 1..count to active page')
+ds.edges({},true);dState.spell=nil
+assert(not ds.quick(dState,ds.edges({quick3=true},true),2.1),'out-of-range on page 2 does nothing')
 local gi,si=s.find(groups,'USD_Test');assert(gi==1 and si==1,'stable identity, not display name')
 assert(not s.find(groups,'Translated name'))
 -- Exercise real file writes, duplicate-line removal, unrelated settings, reload,

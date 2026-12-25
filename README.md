@@ -53,6 +53,7 @@ Keep only one wheel enabled.
 | H / your normal emote binding | Open the game's emote wheel |
 | Hover an inner skill icon | Reveal that skill's spells |
 | Move outward + left-click | Select a spell, then use the game's normal casting controls |
+| Hover a skill + `1`–`0`, `-`, `=` | Cast that numbered spell directly (prioritized over native `1`–`8` hotkeys while the wheel is open) |
 | Return to the inner ring | Change skills |
 | Right-click | Go back to skill selection |
 | WASD | Keep walking while the wheel is open |
@@ -85,13 +86,18 @@ To disable the mod, set `Enabled=false` in `config.txt` and restart the game.
 
 ### Optional keyboard shortcuts (since 0.4.8)
 
-Both features default to **off**, including when upgrading an older config.
-Edit `config.txt` with the game closed, then restart:
+Hovering a skill and pressing `1`–`0`, `-`, `=` while the wheel is open works by
+default (`QuickPick=false`) and takes priority over Dragonwilds' native `1`–`8`
+hotkeys until the wheel closes. Both optional features below default to **off**,
+including when upgrading an older config. Edit `config.txt` with the game closed,
+then restart:
 
-- `QuickPick=true`: open the wheel normally, press the skill's label (`1`–`0`,
-  `-`, `=`, `[` for Prayer), release, then press its spell number (`1`–`0`, `-`, `=`). `F`/`G` change pages.
-  Holding a key never selects twice. Mouse motion or controller navigation takes
-  over immediately; after four seconds, the next number chooses a skill again.
+- `QuickPick=true`: two-step keyboard selection — open the wheel normally, press
+  the skill's label (`1`–`0`, `-`, `=`, `[` for Prayer), release, then press its
+  spell number (`1`–`0`, `-`, `=`). `F`/`G` change pages. Holding a key never
+  selects twice. Mouse motion or controller navigation takes over immediately
+  and resets the stage to skill selection; after four seconds, the next number
+  chooses a skill again.
 - `SlotHotkeys=true`: set `Slot1Key` through `Slot8Key` to unused keys (`F1`–`F8`,
   `Z`, `X`, `C`, `V`), or `None`. Check your game and other mods' bindings first.
   Hover a spell and press the slot key to save it; press over the wheel's centre

@@ -48,9 +48,9 @@ down.LeftMouseButton=true;input.capture();input.release();assert(input.draining 
 down.LeftMouseButton=false;for _=1,8 do input.release() end;assert(mapRemoved==2)
 -- Emote handoff passes the held X through to the game.
 input.capture();input.release(true,true);assert(mapRemoved==3 and lastIgnore==false)
--- The drain reads only the 5 buttons it waits on (17 before), with unchanged
--- timing: each of them (Y/top counts as close) holds the handoff until it
--- has been up for 8 ticks; other held keys never did and still don't.
+-- The drain waits on the 5 release buttons plus the 12 open-wheel number keys
+-- (One..Equals): held release buttons short-circuit at 5 queries; quiet ticks
+-- verify all 5 + 12 = 17 keys stayed up for 8 ticks before removing the context.
 queries=0
 pc.IsInputKeyDown=function(...)queries=queries+1;return isDown(...)end
 pc.GetInputAnalogKeyState=function(...)queries=queries+1;return analogState(...)end
@@ -61,7 +61,15 @@ for _,key in ipairs({'Gamepad_FaceButton_Bottom','Gamepad_FaceButton_Right','Gam
  assert(queries==20*5,key..' drain queries '..queries)
  down[key]=false
  for _=1,7 do input.release();assert(input.draining and mapRemoved==removed,key..' quiet ticks') end
- queries=0;input.release();assert(queries==5 and not input.draining and mapRemoved==removed+1 and lastIgnore==true,key..' released on tick 8')
+ queries=0;input.release();assert(queries==17 and not input.draining and mapRemoved==removed+1 and lastIgnore==true,key..' released on tick 8')
+ removed=mapRemoved
+end
+for _,key in ipairs({'One','Eight','Equals'}) do
+ input.capture();down[key]=true
+ for _=1,10 do input.release();assert(input.draining and mapRemoved==removed,key..' held drains before releasing context') end
+ down[key]=false
+ for _=1,7 do input.release();assert(input.draining and mapRemoved==removed,key..' quiet ticks') end
+ input.release();assert(not input.draining and mapRemoved==removed+1 and lastIgnore==true,key..' released on tick 8')
  removed=mapRemoved
 end
 input.capture();down.Gamepad_DPad_Up=true;down.Gamepad_RightShoulder=true;axes.Gamepad_RightX=1
@@ -85,18 +93,31 @@ local pad2,style2=input2.device();assert(pad2 and style2=='playstation')
 input2.capture();input2.shutdown()
 assert(scans==0,'input subsystems without object scans, got '..scans)
 assert(asked[1]=='/Script/CommonInput.CommonInputSubsystem' and asked[2]=='/Script/EnhancedInput.EnhancedInputLocalPlayerSubsystem','asked for the local player subsystems')
--- Opt-in keys share the same mapping lifetime; no additions when disabled.
-assert(not mappings.One and not mappings.Z,'default wheel consumes no shortcut keys')
+-- Default wheel always captures the 12 outer spell number keys (One..Equals)
+-- while open, never maps LeftBracket or slot keys, and polls 0 keys when closed.
+for _,name in ipairs({'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero','Hyphen','Equals'}) do
+ assert(mappings[name],'default wheel captures '..name..' while open')
+end
+assert(not mappings.LeftBracket and not mappings.Z,'default wheel leaves [ and slot keys unmapped')
 down={};axes={}
-local extra=dofile(root..'/Scripts/input.lua')(E2).new(pc,{quick=true,slots=true,keys={[1]='Z',[2]='X'}})
+local defaultInput=dofile(root..'/Scripts/input.lua')(E2).new(pc,{quick=false,slots=false,keys={}})
 queries=0;pc.IsInputKeyDown=function(...)queries=queries+1;return isDown(...)end
-down.One=true;down.Z=true
+down.Three=true
+local defOpen=defaultInput.shortcuts(false)
+assert(defOpen.quick3 and defOpen.quick1==false and defOpen.quick12==false and defOpen.quick13==nil and queries==18,'default open: 12 number keys + 6 modifiers')
+queries=0;local defClosed=defaultInput.shortcuts(true)
+assert(next(defClosed)==nil and queries==0,'default closed: zero shortcut queries when SlotHotkeys=false')
+down.Three=false;defaultInput.shutdown()
+-- Opt-in QuickPick adds LeftBracket; SlotHotkeys adds closed-wheel slot keys only.
+mappings={}
+local extra=dofile(root..'/Scripts/input.lua')(E2).new(pc,{quick=true,slots=true,keys={[1]='Z',[2]='X'}})
+queries=0;down.One=true;down.Z=true
 local extraSample=extra.shortcuts(false);assert(extraSample.quick1 and extraSample.quick13==false and extraSample.slot1 and queries==21,'13 quick keys, 2 slots, 6 modifiers')
 queries=0;extra.shortcuts(true);assert(queries==8,'closed samples configured slots plus modifiers only')
 down.LeftShift=true;assert(extra.shortcuts(true).shortcutModifier);down.LeftShift=false
-extra.capture();assert(mappings.One and mappings.Equals and mappings.Z and mappings.X)
+extra.capture();assert(mappings.One and mappings.Equals and mappings.LeftBracket and mappings.Z and mappings.X)
 extra.release();assert(extra.draining,'quick-pick press cannot leak to gameplay after cast')
 down.One=false;down.Z=false;for _=1,8 do extra.release() end;assert(not extra.draining)
 extra.shutdown();pc.IsInputKeyDown=isDown
 FindFirstOf,StaticFindObject,StaticConstructObject,FName=oldFind,oldStatic,oldConstruct,oldFName
-print('PASS: raw input, right-stick-only navigation, movement passthrough, scoped mapping, B/Y interception, quiet-tick release drain (5 queries per tick), emote passthrough and forced shutdown cleanup')
+print('PASS: raw input, right-stick-only navigation, movement passthrough, scoped mapping, default open-wheel number capture/drain (0 closed queries), B/Y interception, emote passthrough and forced shutdown cleanup')

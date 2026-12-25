@@ -16,21 +16,23 @@ return function(E)
  function I.new(pc,shortcuts)
   local i={pc=pc,quiet=0}
   local extra,slotKeys={},{}
+  -- Always capture outer spell number keys (1-0, -, =) while open so presses
+  -- cast wheel spells instead of leaking to Dragonwilds' native 1-8 hotkeys.
+  local numbers={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero','Hyphen','Equals'}
+  for n,name in ipairs(numbers) do extra['quick'..n]={KeyName=FName(name)} end
   if shortcuts then
    if shortcuts.quick then
-    -- 13: [ picks Prayer (the 13th skill; P opens the game's spell book);
-    -- spell numbers stop at = (twelve).
-    local numbers={'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero','Hyphen','Equals','LeftBracket'}
-    for n,name in ipairs(numbers) do extra['quick'..n]={KeyName=FName(name)} end
+    -- 13: [ picks Prayer (the 13th skill; P opens the game's spell book).
+    extra.quick13={KeyName=FName('LeftBracket')}
    end
    if shortcuts.slots then for n,name in pairs(shortcuts.keys) do
     local k='slot'..n;extra[k]={KeyName=FName(name)};slotKeys[k]=extra[k]
    end end
   end
   local modifiers={}
-  if next(extra) then for _,name in ipairs({'LeftControl','RightControl','LeftShift','RightShift','LeftAlt','RightAlt'}) do
+  for _,name in ipairs({'LeftControl','RightControl','LeftShift','RightShift','LeftAlt','RightAlt'}) do
    modifiers[#modifiers+1]={KeyName=FName(name)}
-  end end
+  end
   function i.shortcuts(closed)
    local s={}
    for k,key in pairs(closed and slotKeys or extra) do s[k]=pc:IsInputKeyDown(key) end
@@ -112,7 +114,9 @@ return function(E)
     -- native spell-confirmation screen. Wait until it is released AND has
     -- stayed released for HOLD_TICKS, so a fast click can't reach the game.
     local held=s.accept or s.back or s.close or s.mouseLeft
-    for _,key in pairs(extra) do if pc:IsInputKeyDown(key) then held=true end end
+    if not held then
+     for _,key in pairs(extra) do if pc:IsInputKeyDown(key) then held=true;break end end
+    end
     if held then i.draining=true;i.quiet=0;return end
     i.quiet=i.quiet+1
     if i.quiet<HOLD_TICKS then i.draining=true;return end

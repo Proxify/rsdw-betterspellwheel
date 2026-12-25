@@ -18,10 +18,13 @@ ShowCooldowns=true
 # time to UE4SS.log. Leave false for normal play.
 PerfLog=false
 
-# Optional keyboard shortcuts. Both remain OFF on existing/missing configs.
+# Pressing 1-0, -, = while the wheel is open always casts that numbered spell
+# on the active skill branch (prioritized over native 1-8 hotkeys while open).
+# Optional keyboard shortcuts below remain OFF on existing/missing configs.
 # Restart the game after changing these settings (development reload is supported).
-# Open Q, then press a skill key (1-0, -, =, [ for Prayer) and a spell key (1-0, -, =).
-# Release between presses. After four seconds the next key selects a skill again.
+# QuickPick=true adds two-step keyboard selection: open Q, press a skill key
+# (1-0, -, =, [ for Prayer), release, then press a spell key (1-0, -, =).
+# Mouse or controller input, or four seconds without a second press, returns to skill selection.
 QuickPick=false
 
 # Choose unused keys: F1-F8, Z, X, C or V; None disables a slot.
