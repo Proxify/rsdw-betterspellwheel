@@ -606,6 +606,80 @@ mod=realDofile(root..'/Scripts/main.lua');ticks(340)
 before=calls;nativeOpen();padSample={open=true};ticks();assert(not mod.open and calls==before,'disabled: second tap closes as before')
 padSample={};ticks();mod.shutdown();recastTestConfig=nil
 print('PASS: double-tap recast: Q and Y within the window, late/held taps, refusal then third-tap close, reload keeps the spell, missing spell, default off')
+-- Stale cooldowns across world relogs and backwards world-clock jumps.
+do
+ local origGameTime=lib.GetGameTimeInSeconds
+ local worldTime=0
+ function lib:GetGameTimeInSeconds() return worldTime end
+ local function wcd() return mod.cooldowns:remaining(record,worldTime) end
+ local savedPawn=pc.Pawn
+ pc.Player=localPlayer;localPlayer.PlayerController=pc
+ mod=realDofile(root..'/Scripts/main.lua');ticks(340)
+ record.cooldown=900;aim=false;instant=true;denied=false;book=0;record.unlocked=true
+ -- (1) Cast a 15-minute spell, advance to 4 minutes left, then disconnect and rejoin
+ -- a world whose GetGameTimeInSeconds resets to 0.
+ open();select();ticks(25)
+ assert(wcd()==900,'15m cooldown starts on cast')
+ worldTime=660
+ assert(wcd()==240 and mod.cooldowns:format(wcd())=='4m 00s','4m remaining before relog')
+ local otherSpell={id='USD_Other'}
+ mod.cooldowns:waive(otherSpell)
+ mod.cooldownNotices[#mod.cooldownNotices+1]={address='spell',since=10}
+ pc.Pawn=nil;ticks(20)
+ assert(mod.cooldowns:remaining(record,19)==0,'disconnect clears stale cooldown timers')
+ assert(not mod.cooldowns:isWaived(otherSpell),'disconnect clears waived state')
+ assert(#mod.cooldownNotices==0,'disconnect clears queued cooldown notices')
+ worldTime=19 -- without reset, 900 - 19 = 881 s would display as 14m 41s
+ pc.Pawn=savedPawn;ticks(340)
+ open()
+ assert(wcd()==0,'relog with reset world clock does not display stale 14m 41s cooldown')
+ keys[0x1B]();ticks()
+ -- Waived state on the cast spell itself clears across relog so new casts track again.
+ mod.cooldowns:waive(record);assert(mod.cooldowns:isWaived(record))
+ pc.Pawn=nil;ticks(20);worldTime=10;pc.Pawn=savedPawn;ticks(340)
+ assert(not mod.cooldowns:isWaived(record),'relog clears spell waiver')
+ open();select();ticks(25);assert(wcd()==900,'new world tracks cooldowns after prior waiver')
+ -- Same-world respawn (same controller, new pawn, advancing clock) keeps the cooldown.
+ worldTime=40
+ local respawnPawn=obj('pawn-relog-respawn');respawnPawn.GetComponentByClass=savedPawn.GetComponentByClass
+ pc.Pawn=respawnPawn;ticks(2)
+ open();assert(wcd()==870,'same-world respawn preserves active cooldown');keys[0x1B]();ticks()
+ pc.Pawn=savedPawn;ticks(2)
+ -- Direct controller replacement (rebind without an observed menu frame) resets state
+ -- even if worldTime has not moved backwards yet.
+ mod.cooldowns:waive(otherSpell)
+ mod.cooldownNotices[#mod.cooldownNotices+1]={address='spell',since=10}
+ local pc2=obj('pc-rebind');pc2.Pawn=obj('pawn-rebind');pc2.Player=localPlayer
+ pc2.CurrentInputMode=obj('DIM_Gameplay');pc2.EmotesInputMode=pc.EmotesInputMode
+ pc2.GetClass=pc.GetClass;pc2.GetSpellcastingComponent=pc.GetSpellcastingComponent
+ pc2.GetProgressComponent=pc.GetProgressComponent;pc2.GetSkillPerkComponent=pc.GetSkillPerkComponent
+ pc2.GetFullName=function() return 'BP_PlayerController_C /Game/Maps/W2.W2:PersistentLevel.BP_PlayerController_C_0' end
+ pc2.SetMouseLocation=pc.SetMouseLocation;pc2.RefreshInputMode=pc.RefreshInputMode
+ pc2.Pawn.GetComponentByClass=function() return nil end
+ localPlayer.PlayerController=pc2;worldTime=50;ticks(340)
+ assert(mod.cooldowns:remaining(record,worldTime)==0,'direct rebind clears stale cooldown timers')
+ assert(not mod.cooldowns:isWaived(otherSpell),'direct rebind clears waived state')
+ assert(#mod.cooldownNotices==0,'direct rebind clears queued cooldown notices')
+ localPlayer.PlayerController=pc;worldTime=100;ticks(340)
+ -- (2) World clock jump backwards without a menu disconnect or rebind frame also resets
+ -- stale timers and waivers; small jitter (<= 5 s) does not.
+ open();select();ticks(25);assert(wcd()==900,'cooldown starts at worldTime=100')
+ worldTime=760;open();assert(wcd()==240,'4m remaining before backwards jump');keys[0x1B]();ticks()
+ mod.cooldowns:waive(otherSpell)
+ worldTime=19 -- clock jumped backwards > 5 s with the same controller and pawn
+ open()
+ assert(wcd()==0,'backwards gameTime jump resets stale cooldown timer')
+ assert(not mod.cooldowns:isWaived(otherSpell),'backwards gameTime jump resets waived state')
+ keys[0x1B]();ticks()
+ -- After a backwards jump, valid native cast times in the new world still sync cleanly.
+ worldTime=50;open();select();ticks(25);assert(wcd()==900,'new cooldown after backwards jump')
+ worldTime=48;open();assert(wcd()==902,'small backwards jitter (<= 5 s) keeps active cooldown');keys[0x1B]();ticks()
+ worldTime=20;castTimes[spell]=10
+ open();assert(wcd()==890,'native cast time in new world syncs after backwards jump');keys[0x1B]();ticks()
+ castTimes={};record.cooldown=0;instant=false;pc.Pawn=savedPawn;pc.Player=nil;localPlayer.PlayerController=pc
+ lib.GetGameTimeInSeconds=origGameTime;mod.shutdown()
+ print('PASS: world disconnect/rebind and backwards gameTime jump clear stale cooldowns, waivers and notices; respawn and <=5s jitter preserve them')
+end
 failView=true;mod=realDofile(root..'/Scripts/main.lua');native=true
 for _=1,300 do clock=clock+.02;callback() end
 assert(mod.disabled and native and not mod.open,'view failure must leave native wheel available')
