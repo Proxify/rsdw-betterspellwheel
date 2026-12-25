@@ -161,7 +161,9 @@ local function compare(label)
   for _,key in ipairs({'SetVisibility','SetText','SetFont','SetColorAndOpacity','SetBrushFromTexture','SetRenderTransformAngle'}) do
    -- Rune count colours now update on the first hover (per-rune cache), so they may
    -- differ from the 0.4.2 reference; they are asserted separately below.
-   if not (name=='tipText' and key=='SetVisibility') and not (key=='SetColorAndOpacity' and name:match('^costCounts')) then
+   -- Slots 10-12 now show their actual keyboard keys ('0', '-', '=') instead of '10'/'11'/'12'.
+   local highSlotNumber=key=='SetText' and (name=='spell 10 number' or name=='spell 11 number' or name=='spell 12 number')
+   if not highSlotNumber and not (name=='tipText' and key=='SetVisibility') and not (key=='SetColorAndOpacity' and name:match('^costCounts')) then
    -- Same ring texture, now a crop cached under Assets/v3 (placement: art_view_test).
    local bv=b.__state[key] and b.__state[key]:gsub('/Assets/v3/','/Assets/')
    assert(a.__state[key]==bv,label..' '..name..' '..key..': '..tostring(a.__state[key])..' != '..tostring(bv))
@@ -230,6 +232,10 @@ local oldSteady,newSteady=(old.rec.calls-o0)/600,(new.rec.calls-n0)/600
 os.clock=realClock
 assert(newCalls<oldCalls*.75,('engine calls not reduced enough: %d -> %d'):format(oldCalls,newCalls))
 assert(newSteady<=oldSteady*.6,('steady open frame calls: %.2f -> %.2f'):format(oldSteady,newSteady))
+local expectedLabels={'1','2','3','4','5','6','7','8','9','0','-','='}
+for i,lbl in ipairs(expectedLabels) do
+ assert(new.u.spells[i].number.__state.SetText==lbl,'outer spell slot '..i..' label expected '..lbl..', got '..tostring(new.u.spells[i].number.__state.SetText))
+end
 print(('PASS: visible view state matches 0.4.2 with immediate highlights over %d frames; engine calls %d -> %d (scenario), %.2f -> %.2f per steady open frame'):format(frames,oldCalls,newCalls,oldSteady,newSteady))
 
 -- Cached Lua wrappers alone are insufficient: every asset path must also be

@@ -107,7 +107,7 @@ keys={};function RegisterKeyBind(key,fn)keys[key]=fn end
 function LoopInGameThreadWithDelay(_,fn)callback=fn;return 1 end
 function CancelDelayedAction()end
 local catalogueScans=0
-local shortcutTestConfig,shortcutSample=nil,{}
+local shortcutTestConfig,shortcutSample,closedShortcutQueries,extraRecords=nil,{},0,nil
 local recastTestConfig
 function dofile(path)
  if path:find('/recast.lua',1,true) and recastTestConfig then
@@ -118,14 +118,19 @@ function dofile(path)
  end
  if path:find('/input.lua',1,true)then return function()return {new=function()return {
   sample=function()local s={x=0,y=0};for k,v in pairs(padSample)do s[k]=v end;return s end, device=function()return usingPad,'xbox' end,
-  shortcuts=function()return shortcutSample end,
+  shortcuts=function(closed)if closed then closedShortcutQueries=closedShortcutQueries+1 end;return shortcutSample end,
   capture=function()captured=true end,release=function()captured=false end,shutdown=function()captured=false end,
  }end}end end
  if path:find('/catalogue.lua',1,true)then return function()return {
     scan=function(isUnlocked)
      catalogueScans=catalogueScans+1
      record.unlocked=isUnlocked(nil,record.data)==true
-     return model.catalogue({record}),{}
+     local list={record}
+     for _,extra in ipairs(extraRecords or {}) do
+      extra.unlocked=isUnlocked(nil,extra.data)==true
+      list[#list+1]=extra
+     end
+     return model.catalogue(list),{}
     end,
   refresh=function(groups,isUnlocked)
    for _,group in ipairs(groups)do
@@ -573,6 +578,52 @@ shortcutSample={};ticks();shortcutSample={slot1=true};ticks();assert(calls==befo
 shortcutSample={};ticks();shortcutSample={slot2=true};ticks();assert(calls>before,'current slot resolves after reload');finish();sameSlots()
 mod.shutdown();shortcutTestConfig=nil;shortcutSample={};gameUnlocked=nil
 print('PASS: shortcut native cast/refusal/unlock, slots restored, held/menu/cursor guards, two-stage quick pick and fresh reload configuration')
+-- Default config (QuickPick=false, SlotHotkeys=false): open-wheel number keys cast
+-- the hovered skill's numbered spell directly, with zero closed-wheel shortcut polling.
+do
+ shortcutTestConfig='';shortcutSample={};closedShortcutQueries=0;gameUnlocked=nil
+ local spell2=obj('spell2');spell2.GetModulesOfType=function()return{}end
+ local record2={id='USD_Test2',name='Test Spell 2',skill='Woodcutting',level=2,unlocked=true,data=spell2,cooldown=0,description='Second'}
+ extraRecords={record2}
+ native=false;pc.bShowMouseCursor=false;pc.CurrentInputMode=obj('DIM_Gameplay');aim=false;instant=true;denied=false;book=0;record.unlocked=true
+ mod=realDofile(root..'/Scripts/main.lua');ticks(340)
+ -- Closed wheel with default config must never poll shortcuts.
+ closedShortcutQueries=0;shortcutSample={quick1=true};ticks(30)
+ assert(closedShortcutQueries==0 and not mod.open,'default closed wheel never polls shortcuts')
+ -- Holding 1 across opening primes it so hovering a skill does not auto-cast.
+ before=calls;native=true;x,y=0,0;ticks(15);assert(mod.open)
+ x,y=0,-202;ticks(5);assert(mod.state.group==1 and mod.state.zone=='skill' and calls==before,'held 1 across open does not cast')
+ -- Modifier combo is ignored and releasing modifier while holding 1 does not cast.
+ shortcutSample={};ticks();shortcutSample={quick1=true,shortcutModifier=true};ticks()
+ assert(mod.open and calls==before,'modifier combo ignored while open')
+ shortcutSample={quick1=true};ticks();assert(mod.open and calls==before,'releasing modifier does not fire held 1')
+ -- Out-of-range number does nothing and stays open.
+ shortcutSample={};ticks();shortcutSample={quick5=true};ticks()
+ assert(mod.open and calls==before,'out-of-range number stays open without casting')
+ -- Pressing 2 while hovering skill (even with slight mouse motion on the same frame) casts spell 2.
+ shortcutSample={};ticks();x,y=4,-202;shortcutSample={quick2=true};ticks()
+ assert(not mod.open and calls>before,'hovered skill + 2 casts second spell even with same-frame pointer movement')
+ sameSlots(1,spell2);shortcutSample={};finish();sameSlots()
+ -- Center deadzone before hovering any skill: pressing 1 does nothing and stays open.
+ before=calls;native=true;x,y=0,0;ticks(15);assert(mod.open and mod.state.group==nil)
+ shortcutSample={quick1=true};ticks()
+ assert(mod.open and calls==before and mod.state.group==nil,'center deadzone + 1 does nothing and stays open')
+ -- Hovering a spell directly in the outer ring and pressing 1 casts spell 1.
+ shortcutSample={};ticks();x,y=0,-202;ticks(2);x,y=0,-344;ticks(2);assert(mod.state.zone=='spell')
+ shortcutSample={quick1=true};ticks()
+ assert(not mod.open and calls>before,'hovered spell zone + 1 casts first spell')
+ sameSlots(1,spell);shortcutSample={};finish();sameSlots()
+ -- Locked spell via number key shows locked message and keeps it visible until mouse moves.
+ gameUnlocked=false;before=calls;native=true;x,y=0,0;ticks(15)
+ x,y=0,-202;ticks(2);shortcutSample={quick1=true};ticks()
+ assert(mod.open and calls==before and mod.message and mod.message:find('not been unlocked',1,true),'locked spell shows locked message')
+ shortcutSample={};ticks(5)
+ assert(mod.open and mod.message and mod.message:find('not been unlocked',1,true),'locked message persists while pointer is stationary')
+ x,y=15,-202;ticks(2);assert(mod.state.input=='mouse','moving mouse returns to mouse navigation')
+ keys[0x1B]();ticks();assert(not mod.open)
+ mod.shutdown();extraRecords=nil;shortcutTestConfig=nil;shortcutSample={};gameUnlocked=nil
+ print('PASS: default open-wheel number keys cast hovered skill/spell directly, zero closed polling, deadzone/out-of-range/modifier/locked/same-frame-move guards')
+end
 -- Double-tap recast through the real adapter and native casting handoff.
 recastTestConfig='DoubleTapRecast=true\nDoubleTapWindowMs=400'
 aim=false;instant=true;denied=false;book=0;record.cooldown=0;record.unlocked=true;usingPad=false

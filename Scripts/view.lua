@@ -141,11 +141,12 @@ return function(E, model, L, art)
    u.skills[i]={highlight=hi,icon=icon,alpha=0}
   end
 
+  local SLOT_LABELS={'1','2','3','4','5','6','7','8','9','0','-','=','['}
   for i=1,model.geometry.maxBranch do
    local b=sector('spell')
    local h=sector('spell_active')
    local icon=img(nil,{x=0,y=0,w=64,h=64},10)
-   local number=text(tostring(i),{x=0,y=0,w=22,h=28},12,'DescriptionTextStyle',MUTED,true,false)
+   local number=text(SLOT_LABELS[i] or tostring(i),{x=0,y=0,w=22,h=28},12,'DescriptionTextStyle',MUTED,true,false)
    -- Cooldown strings can be longer than the slot number (e.g. '1m 02s').
    -- Give them their own smaller, wider centred label so the normal index stays crisp.
    local cooldownText=text('',{x=0,y=0,w=64,h=26},12,'DescriptionTextStyle',RED,true,false)
@@ -209,8 +210,7 @@ return function(E, model, L, art)
   -- construction helpers, not engine-held objects safe to read after a GC.
   if quickPick then
    u.quickLabels={}
-   local labels={'1','2','3','4','5','6','7','8','9','0','-','=','['}
-   for i,label in ipairs(labels) do
+   for i,label in ipairs(SLOT_LABELS) do
     local x,y=model.point(model.skillAngle(i,#model.skills),155)
     u.quickLabels[i]=text(label,{x=L.cx+x-14,y=L.cy+y-14,w=28,h=28},14,'DescriptionTextStyle',GOLD,true,false)
    end
@@ -730,7 +730,7 @@ return function(E, model, L, art)
       local remaining=cooldowns and cooldowns:remaining(d,now) or 0
       cooldown=remaining>0
       local color=n.active and GOLD or MUTED
-      if n.numberColor~=color then n.numberColor=color;set(n.number,tostring(i),color) end
+      if n.numberColor~=color then n.numberColor=color;set(n.number,SLOT_LABELS[i] or tostring(i),color) end
       if cooldown then
        local label=cooldowns:format(remaining)
        if n.cooldownLabel~=label then n.cooldownLabel=label;set(n.cooldownText,label,RED) end

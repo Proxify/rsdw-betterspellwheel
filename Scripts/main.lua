@@ -75,7 +75,6 @@ local shortcuts=shortcutModule.new(shortcutConfig,model)
 for _,warning in ipairs(shortcutConfig.warnings) do log(warning) end
 M.shortcuts=shortcuts
 local hasSlotKeys=shortcutConfig.slots and next(shortcutConfig.keys)~=nil
-local hasShortcuts=shortcutConfig.quick or hasSlotKeys
 local recastModule=dofile(folder..'/Scripts/recast.lua')
 local recastConfig=recastModule.load(folder..'/config.txt')
 local recast=recastModule.new(recastConfig,previousLastCast)
@@ -653,7 +652,7 @@ local function open(direct)
  if perf then mark('openCooldown') end
  state=model.new(groups);M.state=state
  state.quickPick=shortcutConfig.quick
- shortcuts.reset(hasShortcuts and device.shortcuts(false) or nil)
+ shortcuts.reset(device.shortcuts(false))
  pad=controller.new()
  local usingPad,style=device.device();state.input=usingPad and 'controller' or 'mouse';state.padStyle=cfg.ControllerPrompts~='auto' and cfg.ControllerPrompts or style
  local primeSample=device.sample()
@@ -840,13 +839,16 @@ local function tick()
  if perf then mark('bind') end
  if not bound then return end
  local shortcutEdges={}
- if hasShortcuts then
-  if M.open or hasSlotKeys then
+ if M.open or hasSlotKeys then
+  local active=M.open
+  if not active then
    local mode=pc.CurrentInputMode
    local gameplay=E.valid(mode) and mode:GetFName():ToString()=='DIM_Gameplay'
-   local active=M.open or (gameplay and not pc.bShowMouseCursor and not pending and not device.draining and not emoteHandoffAt)
-   shortcutEdges=shortcuts.edges(device.shortcuts(not M.open),active)
-  else shortcuts.reset() end
+   active=gameplay and not pc.bShowMouseCursor and not pending and not device.draining and not emoteHandoffAt
+  end
+  shortcutEdges=shortcuts.edges(device.shortcuts(not M.open),active)
+ elseif shortcuts.primed then
+  shortcuts.reset()
  end
  if M.open then
   if inEmotes() then yieldToNative();return end
@@ -1009,11 +1011,6 @@ local function tick()
  pointerX,pointerY=x,y
  local padActivity=sample.x*sample.x+sample.y*sample.y>=controller.deadzone^2
  for _,k in ipairs(PAD_KEYS) do if sample[k] then padActivity=true end end
- local quickAction=shortcuts.quick(state,shortcutEdges,elapsed,moved or padActivity)
- if quickAction then
-  state.input='keyboard';M.back=false;M.message=nil;M.notice=nil
-  if quickAction=='select' then M.queue[#M.queue+1]='select' end
- end
  if padActivity and state.input~='controller' then
   state.input='controller';pad=controller.new();state.spell=nil;M.back=false
   local _,style=device.device();state.padStyle=cfg.ControllerPrompts~='auto' and cfg.ControllerPrompts or style
@@ -1029,6 +1026,11 @@ local function tick()
   controller.prime(pad,sample)
   if M.back and x*x+y*y<model.geometry.outer^2 then M.back=false end
   if not M.back then model.update(state,x,y,now) end
+ end
+ local quickAction=shortcuts.quick(state,shortcutEdges,elapsed,moved or padActivity)
+ if quickAction then
+  state.input='keyboard';M.back=false;M.message=nil;M.notice=nil
+  if quickAction=='select' and M.queue[#M.queue]~='select' then M.queue[#M.queue+1]='select' end
  end
  local group=state.groups[state.group];local spell=group and group.spells[state.spell]
  local hover=spell and spell.id or tostring(state.group)
