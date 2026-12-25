@@ -31,8 +31,8 @@ set RSENCE_SIGN=1
 mkdir dist
 cl /O2 /MT /utf-8 /D_CRT_SECURE_NO_WARNINGS /Fodist\setup.obj /Fedist\setup-stub.exe installer\setup.c /link /SUBSYSTEM:WINDOWS shell32.lib ole32.lib advapi32.lib user32.lib
 python tools/package.py
-python installer/build.py dist/setup-stub.exe inputs/ue4ss inputs/dwmapi.dll installer/UE4SS-LICENSE.txt dist/BetterSpellWheel-0.5.2-setup.exe
-python tests/release_test.py --signed dist/BetterSpellWheel-0.5.2.zip dist/BetterSpellWheel-0.5.2-setup.exe
+python installer/build.py dist/setup-stub.exe inputs/ue4ss inputs/dwmapi.dll installer/UE4SS-LICENSE.txt dist/BetterSpellWheel-0.5.3-setup.exe
+python tests/release_test.py --signed dist/BetterSpellWheel-0.5.3.zip dist/BetterSpellWheel-0.5.3-setup.exe
 ```
 
 Both builders use `tools/release_manifest.py`. The EXE builder emits a companion

@@ -1,3 +1,8 @@
+# 0.5.3 — Open-wheel number keys and relog cooldown fix (2026-12-25)
+
+- Pressing a number key (`1`–`0`, `-`, `=`) while hovering a skill on the open spell wheel casts that skill's numbered spell directly instead of falling through to Dragonwilds' native `1`–`8` spell hotkeys. Outer slots 10, 11, and 12 are labeled `0`, `-`, and `=`.
+- Fixed stale spell cooldown timers and per-world waiver state persisting after relogging into a world where the client game clock resets to `0`.
+
 # 0.5.2 — Click selection and native hotkeys (2026-12-18)
 
 - Left-clicking a spell in BetterSpellWheel always casts the selected spell instead of the game's cached native wheel slot (fixes a 0.5.1 regression where the hidden native spell panel intercepted clicks while keeping the emote wheel visible).
