@@ -63,6 +63,11 @@ function M:reset()
     self.untilById = {}
 end
 
+function M:resetWorld()
+    self.untilById = {}
+    self.waived = {}
+end
+
 -- The game accepted a cast the timer said was on cooldown: drop the estimate.
 function M:waive(spell)
     local id = key(spell)

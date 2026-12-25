@@ -361,6 +361,10 @@ local function liveOf(className, widget)
   end
  end
 end
+local lastGameTime
+local function resetWorldCooldowns()
+ cooldowns:resetWorld();M.cooldownNotices={};lastGameTime=nil
+end
 local function bindWorld()
  if pc and radial then
   if (pcAnchored or elapsed-scannedAt<BIND_VERIFY) and pcAlive() and samePawn() and E.valid(radial) then return true end
@@ -377,6 +381,7 @@ local function bindWorld()
   panel,panelAddr,panelParked,emoteHandoffAt,radialModeSeen=nil,nil,false,nil,false
   pcPath,pcAddr,pcAnchored,pawnAddrBound=nil,nil,false,nil
   catalogueGroups=nil;unlockRefreshAt={}
+  resetWorldCooldowns()
   pawnSeen,pawnSince=nil,nil
   return false
  end
@@ -397,6 +402,7 @@ local function bindWorld()
  rememberPc();pawnAddrBound=pawnOnly
  -- A previous world's catalogue must not be polled in the background.
  state=nil;M.state=nil;catalogueGroups=nil;unlockRefreshAt={}
+ resetWorldCooldowns()
  radial=liveOf('WBP_SurvivalSorcery_RadialSelector_C',true)
  M.radial=radial
  if not E.alive(radial) or not E.alive(pc) then radial=nil;M.radial=nil;return false end
@@ -413,7 +419,14 @@ local function bindWorld()
  return true
 end
  local function gameTime()
-  return E.clock:GetGameTimeInSeconds(pc)
+  local now=E.clock:GetGameTimeInSeconds(pc)
+  -- A backwards world-clock jump (e.g. relog without an observed menu frame)
+  -- invalidates cooldown timestamps and waivers from the previous world.
+  if type(now)=='number' then
+   if lastGameTime and now<lastGameTime-5 then cooldowns:resetWorld() end
+   lastGameTime=now
+  end
+  return now
  end
 
 -- Native cooldown sync. PlayerUtilityMagicComponent.LastCastTimeBySpellData
@@ -979,7 +992,7 @@ local function tick()
   return
  end
  if not E.valid(ui.root) then M.close();return end
- local now=E.clock:GetGameTimeInSeconds(pc)
+ local now=gameTime()
  local dt=math.min(.05,math.max(.001,now-lastTime));lastTime=now
  ui.resize()
  local x,y=ui.pointer()
